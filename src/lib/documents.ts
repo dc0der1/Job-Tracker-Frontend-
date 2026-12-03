@@ -70,5 +70,5 @@ export function formatUploaded(iso: string, now = Date.now()): string {
   return then.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
-/** Where the browser opens or downloads a document (proxied to the backend with the session). */
+/** Where the browser opens or downloads a document (redirects to a short-lived link in file storage). */
 export const documentFileHref = (documentId: string) => `/dashboard/documents/file/${documentId}`;

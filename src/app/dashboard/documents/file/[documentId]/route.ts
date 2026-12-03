@@ -1,16 +1,14 @@
 import { redirect } from "next/navigation";
-import { apiFetchRaw } from "@/lib/api";
+import { apiRequest, isAuthFailure } from "@/lib/api";
 import { getSessionToken } from "@/lib/session";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Headers from the backend that are passed through to the browser. */
-const PASSED_HEADERS = ["content-type", "content-length", "content-disposition", "x-content-type-options"];
-
 /**
- * Opens (PDF) or downloads (DOCX) one of the user's documents. The browser
- * can't call the backend itself (the JWT is in an httpOnly cookie), so this
- * fetches the file with the session and streams it through.
+ * Opens (PDF) or downloads (DOCX) one of the user's documents. The backend
+ * checks that the file is the user's and returns a link to it in file storage
+ * that works for a few minutes; the browser is sent there, so the file itself
+ * never passes through this server.
  */
 export async function GET(_request: Request, { params }: RouteContext<"/dashboard/documents/file/[documentId]">) {
   const { documentId } = await params;
@@ -19,22 +17,29 @@ export async function GET(_request: Request, { params }: RouteContext<"/dashboar
   const token = await getSessionToken();
   if (!token) redirect("/auth/signout");
 
-  const response = await apiFetchRaw(`/api/document/${encodeURIComponent(documentId)}/file`, token);
-  if (!response) return new Response("We couldn’t reach the server. Please try again.", { status: 502 });
-  if (response.status === 401 || response.status === 403) redirect("/auth/signout");
-  if (response.status === 404) return notFound();
-  if (!response.ok) return new Response("Something went wrong while opening this file.", { status: 502 });
-
-  const headers = new Headers({ "Cache-Control": "private, no-store" });
-  for (const name of PASSED_HEADERS) {
-    const value = response.headers.get(name);
-    if (value) headers.set(name, value);
+  const result = await apiRequest<{ url: string }>(
+    "GET",
+    `/api/document/${encodeURIComponent(documentId)}/download-url`,
+    { token },
+  );
+  if (isAuthFailure(result)) redirect("/auth/signout");
+  if (!result.ok) {
+    if (result.status === 404) return notFound();
+    const message =
+      result.status === 0
+        ? "We couldn’t reach the server. Please try again."
+        : (result.body?.file ?? "Something went wrong while opening this file.");
+    return text(message, 502);
   }
-  return new Response(response.body, { status: 200, headers });
+
+  // The link expires, so neither the browser nor anything in between may keep this redirect.
+  return new Response(null, {
+    status: 302,
+    headers: { Location: result.data.url, "Cache-Control": "private, no-store" },
+  });
 }
 
-const notFound = () =>
-  new Response("This file doesn’t exist, or it has been deleted.", {
-    status: 404,
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
-  });
+const text = (message: string, status: number) =>
+  new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+
+const notFound = () => text("This file doesn’t exist, or it has been deleted.", 404);

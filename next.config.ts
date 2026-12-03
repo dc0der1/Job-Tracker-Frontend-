@@ -4,13 +4,6 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  experimental: {
-    // Uploads (CVs, personal letters) go through a server action: up to 10 MB
-    // per file, plus room for the multipart form around it.
-    serverActions: { bodySizeLimit: "11mb" },
-    // src/proxy.ts runs on /dashboard, and buffers request bodies up to this size.
-    proxyClientMaxBodySize: "11mb",
-  },
   // Security headers on every page and route.
   async headers() {
     return [

@@ -48,34 +48,6 @@ export async function apiRequest<T>(
   return { ok: false, status: response.status, body: isStringRecord(data) ? data : null };
 }
 
-/** Sends a multipart form (e.g. a file upload). The JSON response is handled like apiRequest's. */
-export async function apiUpload<T>(path: string, form: FormData, token: string): Promise<ApiResult<T>> {
-  let response: Response;
-  try {
-    response = await fetch(`${API_URL}${path}`, {
-      method: "POST",
-      // No Content-Type: fetch sets multipart/form-data with the boundary itself.
-      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
-      body: form,
-      cache: "no-store",
-    });
-  } catch {
-    return { ok: false, status: 0, body: null };
-  }
-  const data = await response.json().catch(() => null);
-  if (response.ok) return { ok: true, status: response.status, data: data as T };
-  return { ok: false, status: response.status, body: isStringRecord(data) ? data : null };
-}
-
-/** The raw response (e.g. a file to pass through to the browser), or null if unreachable. */
-export async function apiFetchRaw(path: string, token: string): Promise<Response | null> {
-  try {
-    return await fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-  } catch {
-    return null;
-  }
-}
-
 export const postJson = <T>(path: string, body: unknown, token?: string) =>
   apiRequest<T>("POST", path, { body, token });
 

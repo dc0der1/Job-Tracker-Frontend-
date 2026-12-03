@@ -3,7 +3,6 @@
 import { redirect } from "next/navigation";
 import {
   apiRequest,
-  apiUpload,
   isAuthFailure,
   type ApiResult,
   type DocumentResponse,
@@ -65,19 +64,39 @@ export async function deleteFolder(folderId: string): Promise<DocumentActionResu
 
 // ---- Documents ----
 
-/** Expects a form with "folderId" and "file". */
-export async function uploadDocument(form: FormData): Promise<DocumentActionResult<DocumentResponse>> {
-  const folderId = form.get("folderId");
-  const file = form.get("file");
-  if (typeof folderId !== "string" || !(file instanceof File)) return { ok: false, error: MESSAGES.serverError };
+/** Where the browser uploads a file: PUT it to `url` with `headers`, then call completeUpload. */
+export type UploadTicket = { documentId: string; url: string; headers: Record<string, string>; expiresAt: string };
+
+/**
+ * Step 1 of an upload: the backend checks the file's name and size and returns
+ * a short-lived URL in file storage. The file itself goes straight from the
+ * browser to storage, never through this server.
+ */
+export async function startUpload(
+  folderId: string,
+  file: { name: string; size: number },
+): Promise<DocumentActionResult<UploadTicket>> {
   const invalid = validateFile(file);
   if (invalid) return { ok: false, error: invalid };
-
   const token = await requireToken();
-  const body = new FormData();
-  body.set("folderId", folderId);
-  body.set("file", file, file.name);
-  const result = await apiUpload<DocumentResponse>("/api/document/upload", body, token);
+  const result = await apiRequest<UploadTicket>("POST", "/api/document/upload-url", {
+    token,
+    body: { folderId, fileName: file.name, size: file.size },
+  });
+  return result.ok ? { ok: true, data: result.data } : toError(result);
+}
+
+/** Step 2, once the browser has uploaded the file: the backend checks it and saves it in the folder. */
+export async function completeUpload(
+  folderId: string,
+  documentId: string,
+  fileName: string,
+): Promise<DocumentActionResult<DocumentResponse>> {
+  const token = await requireToken();
+  const result = await apiRequest<DocumentResponse>("POST", "/api/document/complete", {
+    token,
+    body: { folderId, documentId, fileName },
+  });
   return result.ok ? { ok: true, data: result.data } : toError(result);
 }
 

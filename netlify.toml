@@ -1,0 +1,11 @@
+# Netlify detects Next.js and deploys it with its own Next.js runtime.
+# Environment variables (API_URL, GOOGLE_*, APP_URL) are set in the Netlify UI,
+# not here: see DEPLOYMENT.md.
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  # Node.js LTS.
+  NODE_VERSION = "24"

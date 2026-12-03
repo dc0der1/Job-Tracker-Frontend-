@@ -1,7 +1,16 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes } from "react";
-import { createFolder, deleteDocument, deleteFolder, moveDocument, renameFolder, uploadDocument } from "@/actions/documents";
+import {
+  completeUpload,
+  createFolder,
+  deleteDocument,
+  deleteFolder,
+  moveDocument,
+  renameFolder,
+  startUpload,
+  type DocumentActionResult,
+} from "@/actions/documents";
 import type { DocumentResponse, FolderResponse } from "@/lib/api";
 import {
   ACCEPTED_FILES,
@@ -31,6 +40,25 @@ type Notice = { kind: "moved"; text: string; folderId: string } | { kind: "error
 
 /** Marks a drag as one of our files (not a file from the computer). */
 const DOCUMENT_DRAG_TYPE = "application/x-trackr-document";
+
+const UPLOAD_FAILED = "Couldn’t upload this file. Please try again.";
+
+/**
+ * Uploads one file: the backend checks it and hands out a short-lived URL, the
+ * browser sends the file straight to file storage, then the backend saves it.
+ */
+async function sendFile(folderId: string, file: File): Promise<DocumentActionResult<DocumentResponse>> {
+  const ticket = await startUpload(folderId, { name: file.name, size: file.size });
+  if (!ticket.ok) return ticket;
+  const { url, headers, documentId } = ticket.data;
+  try {
+    const response = await fetch(url, { method: "PUT", headers, body: file });
+    if (!response.ok) return { ok: false, error: UPLOAD_FAILED };
+  } catch {
+    return { ok: false, error: UPLOAD_FAILED };
+  }
+  return completeUpload(folderId, documentId, file.name);
+}
 
 /** A file being uploaded, or one that couldn't be. */
 type Upload = { key: string; folderId: string; name: string; error?: string };
@@ -271,14 +299,11 @@ export function DocumentsView({
 
     for (const { file, key, error } of queued) {
       if (error) continue;
-      const form = new FormData();
-      form.set("folderId", folderId);
-      form.set("file", file);
-      let result: Awaited<ReturnType<typeof uploadDocument>>;
+      let result: DocumentActionResult<DocumentResponse>;
       try {
-        result = await uploadDocument(form);
+        result = await sendFile(folderId, file);
       } catch {
-        result = { ok: false, error: "Couldn’t upload this file. Please try again." };
+        result = { ok: false, error: UPLOAD_FAILED };
       }
       if (result.ok) {
         const document = result.data;
