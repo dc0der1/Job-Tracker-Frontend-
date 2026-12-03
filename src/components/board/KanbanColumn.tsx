@@ -1,3 +1,4 @@
+import type { CSSProperties, HTMLAttributes, ReactNode, Ref } from "react";
 import { JobCard, type Job } from "@/components/ui/JobCard";
 
 export type ColumnDef = {
@@ -6,65 +7,90 @@ export type ColumnDef = {
   chipClass: string;
 };
 
-/** The columns every new board starts with. */
-export const DEFAULT_COLUMNS: ColumnDef[] = [
-  { name: "Applied", chipClass: "bg-applied" },
-  { name: "Interviewed", chipClass: "bg-interviewed" },
-  { name: "Followed up", chipClass: "bg-followed" },
-  { name: "Offer", chipClass: "bg-accent-soft" },
-];
+/** Chip colors in board order; columns past the fourth reuse them. */
+const CHIP_CLASSES = ["bg-applied", "bg-interviewed", "bg-followed", "bg-accent-soft"];
+
+export const chipClassForPosition = (position: number) =>
+  CHIP_CLASSES[((position % CHIP_CLASSES.length) + CHIP_CLASSES.length) % CHIP_CLASSES.length];
+
+/** The columns every new board starts with (also created by the backend). */
+export const DEFAULT_COLUMNS: ColumnDef[] = ["Applied", "Interviewed", "Followed up", "Offer"].map(
+  (name, i) => ({ name, chipClass: chipClassForPosition(i) }),
+);
+
+export function ColumnChip({ column, className = "" }: { column: ColumnDef; className?: string }) {
+  return (
+    <span className={`rounded-md px-2 py-0.75 text-[13px] font-semibold text-ink ${column.chipClass} ${className}`}>
+      {column.name}
+    </span>
+  );
+}
 
 type KanbanColumnProps = {
   column: ColumnDef;
-  jobs: Job[];
-  /** Static columns (landing preview) render the controls as plain text. */
-  interactive?: boolean;
+  /** Static job cards (the landing preview); the board passes its own list as children. */
+  jobs?: Job[];
+  /** Number shown next to the name; defaults to the number of jobs passed in. */
+  count?: number;
+  /** Rendered after the static jobs, before the footer (e.g. a draggable job list). */
+  children?: ReactNode;
+  /** Replaces the name chip (e.g. with an inline rename field). */
+  title?: ReactNode;
+  /** Replaces the static "•••" (e.g. with the column menu). */
+  actions?: ReactNode;
+  /** Replaces the static "+ Add job". */
+  footer?: ReactNode;
+  /** Rendered first inside the column (e.g. a drag handle positioned absolutely). */
+  handle?: ReactNode;
+  /** Extra props for the header row (e.g. a pointer handler that starts a drag). */
+  headerProps?: HTMLAttributes<HTMLElement>;
+  ref?: Ref<HTMLElement>;
+  style?: CSSProperties;
+  className?: string;
 };
 
-export function KanbanColumn({ column, jobs, interactive = false }: KanbanColumnProps) {
+/** A Kanban column: name chip, job count, menu, job cards and an "add job" row. */
+export function KanbanColumn({
+  column,
+  jobs = [],
+  count,
+  children,
+  title,
+  actions,
+  footer,
+  handle,
+  headerProps,
+  ref,
+  style,
+  className = "",
+}: KanbanColumnProps) {
   return (
     <section
-      aria-label={interactive ? `${column.name} column` : undefined}
-      className="flex min-h-112.5 w-60 shrink-0 flex-col items-start gap-2.5 rounded-[14px] bg-subtle p-2.5"
+      ref={ref}
+      style={style}
+      aria-label={`${column.name} column`}
+      className={`relative flex min-h-112.5 w-60 shrink-0 flex-col items-start gap-2.5 rounded-[14px] bg-subtle p-2.5 ${className}`}
     >
-      <header className="flex w-full items-center justify-between p-1">
-        <div className="flex items-center gap-2">
-          <h2 className={`rounded-md px-2 py-0.75 text-[13px] font-semibold text-ink ${column.chipClass}`}>
-            {column.name}
-          </h2>
-          <span className="text-[13px] font-medium text-muted">{jobs.length}</span>
+      {handle}
+      <header {...headerProps} className={`flex w-full items-center justify-between gap-2 p-1 ${headerProps?.className ?? ""}`}>
+        <div className="flex min-w-0 items-center gap-2">
+          {title ?? (
+            <h2 className="min-w-0">
+              <ColumnChip column={column} />
+            </h2>
+          )}
+          <span className="text-[13px] font-medium text-muted">{count ?? jobs.length}</span>
         </div>
-        {interactive ? (
-          // TODO: column menu (rename / add column right / delete column).
-          <button
-            type="button"
-            disabled
-            title="Coming soon"
-            aria-label={`${column.name} column options`}
-            className="rounded-md px-1 text-[12px] font-bold tracking-[1.2px] text-muted"
-          >
-            •••
-          </button>
-        ) : (
-          <span className="text-[12px] font-bold tracking-[1.2px] text-muted">•••</span>
-        )}
+        {actions ?? <span className="text-xs font-bold tracking-[1.2px] text-muted">•••</span>}
       </header>
 
       {jobs.map((job) => (
         <JobCard key={`${job.company}-${job.title}`} job={job} className="w-full" />
       ))}
 
-      {interactive ? (
-        // TODO: open the "add job" dialog once the jobs API exists.
-        <button
-          type="button"
-          disabled
-          title="Coming soon"
-          className="rounded-md px-1.5 py-1 text-[13px] font-medium whitespace-pre text-muted"
-        >
-          {"+  Add job"}
-        </button>
-      ) : (
+      {children}
+
+      {footer ?? (
         <span className="px-1.5 py-1 text-[13px] font-medium whitespace-pre text-muted">{"+  Add job"}</span>
       )}
     </section>

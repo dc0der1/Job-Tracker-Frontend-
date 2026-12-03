@@ -1,0 +1,656 @@
+"use client";
+
+import { useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes } from "react";
+import { createFolder, deleteDocument, deleteFolder, moveDocument, renameFolder, uploadDocument } from "@/actions/documents";
+import type { DocumentResponse, FolderResponse } from "@/lib/api";
+import {
+  ACCEPTED_FILES,
+  FOLDER_NAME_MAX,
+  documentFileHref,
+  formatFileSize,
+  formatUploaded,
+  validateFile,
+  validateFolderName,
+} from "@/lib/documents";
+import { useRefreshOnReturn } from "@/lib/useRefreshOnReturn";
+import { ActionMenu } from "@/components/ui/ActionMenu";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { FileTypeBadge } from "@/components/ui/FileTypeBadge";
+import { FolderIcon } from "@/components/ui/FolderIcon";
+import { NameField } from "@/components/ui/NameField";
+import { MoveDocumentDialog } from "./MoveDocumentDialog";
+
+type DialogState =
+  | { kind: "delete-folder"; folder: FolderResponse }
+  | { kind: "delete-document"; document: DocumentResponse }
+  | { kind: "move-document"; document: DocumentResponse }
+  | null;
+
+/** Feedback after moving a file: where it went (with a way there), or why it couldn't. */
+type Notice = { kind: "moved"; text: string; folderId: string } | { kind: "error"; text: string } | null;
+
+/** Marks a drag as one of our files (not a file from the computer). */
+const DOCUMENT_DRAG_TYPE = "application/x-trackr-document";
+
+/** A file being uploaded, or one that couldn't be. */
+type Upload = { key: string; folderId: string; name: string; error?: string };
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** PDFs open in a new tab; DOCX files download (browsers can't show them). */
+function openDocument(document: DocumentResponse) {
+  const href = documentFileHref(document.documentId);
+  if (document.type === "PDF") window.open(href, "_blank", "noopener");
+  else window.location.assign(href);
+}
+
+type DropHandlers = Pick<
+  HTMLAttributes<HTMLElement>,
+  "onDragEnter" | "onDragOver" | "onDragLeave" | "onDrop"
+>;
+
+function FolderItem({
+  folder,
+  selected,
+  onSelect,
+  onRename,
+  onDelete,
+  dropTarget,
+  dropHandlers,
+}: {
+  folder: FolderResponse;
+  selected: boolean;
+  onSelect: () => void;
+  onRename: () => void;
+  onDelete: () => void;
+  /** A file is being dragged over this folder. */
+  dropTarget: boolean;
+  dropHandlers: DropHandlers;
+}) {
+  return (
+    <li className="group relative" {...dropHandlers}>
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-current={selected ? "true" : undefined}
+        className={`flex w-full items-center gap-2.5 rounded-lg py-2.25 pr-9 pl-2.5 text-left text-[13px] font-medium transition-colors ${
+          dropTarget
+            ? "bg-accent-soft text-ink ring-2 ring-accent"
+            : selected
+              ? "bg-surface text-ink shadow-[0px_1px_3px_0px_rgba(0,0,0,0.06)]"
+              : "text-muted hover:bg-subtle hover:text-ink"
+        }`}
+      >
+        <FolderIcon />
+        <span className="truncate">{folder.name}</span>
+      </button>
+      {/* Always shown on the open folder; on the others when hovered or focused. */}
+      <div
+        className={`absolute top-1/2 right-1 z-10 -translate-y-1/2 has-aria-expanded:z-30 has-aria-expanded:opacity-100 ${
+          selected ? "" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+        }`}
+      >
+        <ActionMenu
+          label={`${folder.name} folder options`}
+          actions={[
+            { label: "Rename folder", onSelect: onRename },
+            { label: "Delete folder", onSelect: onDelete, danger: true },
+          ]}
+        />
+      </div>
+    </li>
+  );
+}
+
+function DocumentRow({
+  document,
+  onDelete,
+  onMove,
+  dragging,
+  onDragStart,
+  onDragEnd,
+}: {
+  document: DocumentResponse;
+  onDelete: () => void;
+  /** Omitted when there's no other folder to move to. */
+  onMove?: () => void;
+  dragging: boolean;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+}) {
+  const isPdf = document.type === "PDF";
+  return (
+    // Drag a row onto a folder in the sidebar to move it there.
+    <li
+      draggable={onMove !== undefined}
+      onDragStart={(e) => {
+        e.dataTransfer.setData(DOCUMENT_DRAG_TYPE, document.documentId);
+        e.dataTransfer.effectAllowed = "move";
+        onDragStart();
+      }}
+      onDragEnd={onDragEnd}
+      className={`relative flex items-center gap-3 rounded-xl border border-border bg-surface px-3.25 py-2.75 transition-[border-color,opacity] hover:border-muted/40 has-focus-visible:ring-2 has-focus-visible:ring-accent ${
+        dragging ? "opacity-40" : ""
+      }`}
+    >
+      <FileTypeBadge type={document.type} />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        {/* The link's ::after covers the row, so clicking anywhere opens the file. */}
+        <a
+          href={documentFileHref(document.documentId)}
+          target={isPdf ? "_blank" : undefined}
+          rel={isPdf ? "noopener" : undefined}
+          title={isPdf ? "Open" : "Download"}
+          // So dragging the row moves the file instead of dragging the link.
+          draggable={false}
+          className="truncate text-sm font-semibold text-ink after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none"
+        >
+          {document.fileName}
+        </a>
+        {/* "2 days ago" can differ by a minute between the server and the browser. */}
+        <p className="truncate text-xs text-muted" suppressHydrationWarning>
+          Uploaded {formatUploaded(document.uploadedAt)} · {formatFileSize(document.size)}
+        </p>
+      </div>
+      <ActionMenu
+        label={`${document.fileName} options`}
+        className="relative z-10"
+        actions={[
+          { label: isPdf ? "Open" : "Download", onSelect: () => openDocument(document) },
+          ...(onMove ? [{ label: "Move to folder…", onSelect: onMove }] : []),
+          { label: "Delete file", onSelect: onDelete, danger: true },
+        ]}
+      />
+    </li>
+  );
+}
+
+/** The user's folders of CVs and personal letters: create, rename and delete folders; upload, open and delete files. */
+export function DocumentsView({
+  folders: initialFolders,
+  initialFolderId,
+}: {
+  folders: FolderResponse[];
+  /** From ?folder=, so a reload keeps the same folder open. */
+  initialFolderId?: string;
+}) {
+  const [folders, setFolders] = useState(initialFolders);
+  const [selectedId, setSelectedId] = useState(initialFolderId);
+  const [creating, setCreating] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const [notice, setNotice] = useState<Notice>(null);
+  /** The file being dragged towards a folder, and the folder it's over. */
+  const [draggingDoc, setDraggingDoc] = useState<DocumentResponse | null>(null);
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const uploadSeq = useRef(0);
+
+  // Coming back to this page re-fetches the folders; take the fresh list when it arrives.
+  useRefreshOnReturn();
+  const [source, setSource] = useState(initialFolders);
+  if (initialFolders !== source) {
+    setSource(initialFolders);
+    setFolders(initialFolders);
+  }
+
+  // Don't leave dialogs or fields open on a page Next.js hides on navigation.
+  useLayoutEffect(
+    () => () => {
+      setDialog(null);
+      setCreating(false);
+      setRenamingId(null);
+    },
+    [],
+  );
+
+  const selected = folders.find((f) => f.folderId === selectedId) ?? folders[0] ?? null;
+  const pending = uploads.filter((u) => !u.error && u.folderId === selected?.folderId);
+  const failed = uploads.filter((u) => u.error && u.folderId === selected?.folderId);
+
+  function selectFolder(folderId: string) {
+    setSelectedId(folderId);
+    setRenamingId(null);
+    setNotice(null);
+    // Keep the open folder in the URL (Next.js keeps its router in sync with this).
+    window.history.replaceState(null, "", `?folder=${folderId}`);
+  }
+
+  const updateFolder = (folderId: string, change: (folder: FolderResponse) => FolderResponse) =>
+    setFolders((prev) => prev.map((f) => (f.folderId === folderId ? change(f) : f)));
+
+  // ---- Folders ----
+
+  async function handleCreateFolder(name: string): Promise<string | null> {
+    const result = await createFolder(name);
+    if (!result.ok) return result.error;
+    setFolders((prev) => [...prev, result.data]);
+    setCreating(false);
+    selectFolder(result.data.folderId);
+    return null;
+  }
+
+  async function handleRenameFolder({ folderId, name: current }: FolderResponse, name: string): Promise<string | null> {
+    if (name === current) {
+      setRenamingId(null); // nothing changed, e.g. clicked away
+      return null;
+    }
+    const result = await renameFolder(folderId, name);
+    if (!result.ok) return result.error;
+    updateFolder(folderId, (f) => ({ ...f, name: result.data.name }));
+    setRenamingId(null);
+    return null;
+  }
+
+  async function confirmDeleteFolder(): Promise<string | null> {
+    if (dialog?.kind !== "delete-folder") return null;
+    const { folderId } = dialog.folder;
+    const result = await deleteFolder(folderId);
+    if (!result.ok) return result.error;
+    setFolders((prev) => prev.filter((f) => f.folderId !== folderId));
+    setUploads((prev) => prev.filter((u) => u.folderId !== folderId));
+    setNotice(null);
+    setDialog(null);
+    return null;
+  }
+
+  // ---- Files ----
+
+  /** Uploads one file at a time into the open folder; each shows as "Uploading…" until it's saved. */
+  async function uploadFiles(files: File[]) {
+    if (!selected || files.length === 0) return;
+    const { folderId } = selected;
+    const queued = files.map((file) => ({ file, key: `upload-${++uploadSeq.current}`, error: validateFile(file) }));
+    setUploads((prev) => [
+      // A new upload clears the previous errors.
+      ...prev.filter((u) => !u.error),
+      ...queued.map(({ key, file, error }) => ({ key, folderId, name: file.name, error })),
+    ]);
+
+    for (const { file, key, error } of queued) {
+      if (error) continue;
+      const form = new FormData();
+      form.set("folderId", folderId);
+      form.set("file", file);
+      let result: Awaited<ReturnType<typeof uploadDocument>>;
+      try {
+        result = await uploadDocument(form);
+      } catch {
+        result = { ok: false, error: "Couldn’t upload this file. Please try again." };
+      }
+      if (result.ok) {
+        const document = result.data;
+        updateFolder(folderId, (f) => ({ ...f, documents: [document, ...f.documents] }));
+        setUploads((prev) => prev.filter((u) => u.key !== key));
+      } else {
+        const message = result.error;
+        setUploads((prev) => prev.map((u) => (u.key === key ? { ...u, error: message } : u)));
+      }
+    }
+  }
+
+  /**
+   * Moves a file to another folder: shown there right away, put back if saving
+   * fails. Resolves to an error message, or null when moved.
+   */
+  async function moveTo(document: DocumentResponse, folderId: string): Promise<string | null> {
+    const from = document.folderId;
+    const target = folders.find((f) => f.folderId === folderId);
+    if (!target || folderId === from) return null;
+
+    const byNewest = (a: DocumentResponse, b: DocumentResponse) => b.uploadedAt.localeCompare(a.uploadedAt);
+    const place = (doc: DocumentResponse, into: string) =>
+      setFolders((prev) =>
+        prev.map((f) => {
+          const without = f.documents.filter((d) => d.documentId !== doc.documentId);
+          return f.folderId === into ? { ...f, documents: [...without, doc].sort(byNewest) } : { ...f, documents: without };
+        }),
+      );
+
+    place({ ...document, folderId }, folderId);
+    setNotice(null);
+    const result = await moveDocument(document.documentId, folderId);
+    if (!result.ok) {
+      place(document, from);
+      setNotice({ kind: "error", text: `Couldn’t move “${document.fileName}”. ${result.error}` });
+      return result.error;
+    }
+    place(result.data, folderId);
+    setNotice({ kind: "moved", text: `Moved “${document.fileName}” to ${target.name}.`, folderId });
+    return null;
+  }
+
+  async function confirmMove(folderId: string): Promise<string | null> {
+    if (dialog?.kind !== "move-document") return null;
+    const failure = await moveTo(dialog.document, folderId);
+    if (failure) setNotice(null); // the dialog shows the error itself
+    else setDialog(null);
+    return failure;
+  }
+
+  /** Drop targets for files dragged from the list onto a folder. */
+  function folderDropHandlers(folder: FolderResponse): DropHandlers {
+    const accepts = (e: DragEvent) =>
+      draggingDoc !== null && draggingDoc.folderId !== folder.folderId && e.dataTransfer.types.includes(DOCUMENT_DRAG_TYPE);
+    return {
+      onDragEnter: (e) => {
+        if (accepts(e)) setDropTargetId(folder.folderId);
+      },
+      onDragOver: (e) => {
+        if (!accepts(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        setDropTargetId(folder.folderId);
+      },
+      onDragLeave: (e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setDropTargetId((id) => (id === folder.folderId ? null : id));
+        }
+      },
+      onDrop: (e) => {
+        if (!accepts(e) || !draggingDoc) return;
+        e.preventDefault();
+        const document = draggingDoc;
+        setDraggingDoc(null);
+        setDropTargetId(null);
+        void moveTo(document, folder.folderId);
+      },
+    };
+  }
+
+  async function confirmDeleteDocument(): Promise<string | null> {
+    if (dialog?.kind !== "delete-document") return null;
+    const { documentId, folderId } = dialog.document;
+    const result = await deleteDocument(documentId);
+    if (!result.ok) return result.error;
+    updateFolder(folderId, (f) => ({ ...f, documents: f.documents.filter((d) => d.documentId !== documentId) }));
+    setDialog(null);
+    return null;
+  }
+
+  // ---- Drag and drop from the computer ----
+
+  const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
+
+  function onDragOver(e: DragEvent<HTMLElement>) {
+    if (!selected || !hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    setDragOver(true);
+  }
+
+  function onDragLeave(e: DragEvent<HTMLElement>) {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false);
+  }
+
+  function onDrop(e: DragEvent<HTMLElement>) {
+    if (!selected || !hasFiles(e)) return;
+    e.preventDefault();
+    setDragOver(false);
+    void uploadFiles(Array.from(e.dataTransfer.files));
+  }
+
+  const newFolderField = (
+    <NameField
+      label="New folder"
+      submitLabel="Create folder"
+      validate={validateFolderName}
+      maxLength={FOLDER_NAME_MAX}
+      placeholder="e.g. Tech internships"
+      onSubmit={handleCreateFolder}
+      onCancel={() => setCreating(false)}
+    />
+  );
+
+  return (
+    <div className="flex flex-1 flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-[26px] font-bold tracking-[-0.4px] text-ink">Documents</h1>
+        <p className="text-sm text-muted">
+          Keep your CVs and personal letters in folders, like one per field or employer.
+        </p>
+      </div>
+
+      <div className="flex flex-1 flex-col rounded-[20px] border border-border bg-surface md:flex-row">
+        {/* ---- Folders ---- */}
+        <nav
+          aria-label="Folders"
+          className="flex shrink-0 flex-col gap-1 rounded-t-[20px] border-b border-border bg-bg px-3 py-5 md:w-60 md:rounded-l-[20px] md:rounded-tr-none md:border-r md:border-b-0"
+        >
+          <p className="px-2.5 text-[11px] font-bold tracking-[0.88px] text-muted">FOLDERS</p>
+          <ul className="flex flex-col gap-1">
+            {folders.map((folder) =>
+              renamingId === folder.folderId ? (
+                <li key={folder.folderId} className="px-1 py-1">
+                  <NameField
+                    variant="inline"
+                    label={`Rename ${folder.name} folder`}
+                    submitLabel="Save"
+                    initialValue={folder.name}
+                    validate={validateFolderName}
+                    maxLength={FOLDER_NAME_MAX}
+                    placeholder="Folder name"
+                    onSubmit={(name) => handleRenameFolder(folder, name)}
+                    onCancel={() => setRenamingId(null)}
+                  />
+                </li>
+              ) : (
+                <FolderItem
+                  key={folder.folderId}
+                  folder={folder}
+                  selected={folder.folderId === selected?.folderId}
+                  onSelect={() => selectFolder(folder.folderId)}
+                  onRename={() => setRenamingId(folder.folderId)}
+                  onDelete={() => setDialog({ kind: "delete-folder", folder })}
+                  dropTarget={dropTargetId === folder.folderId}
+                  dropHandlers={folderDropHandlers(folder)}
+                />
+              ),
+            )}
+          </ul>
+          {creating ? (
+            <div className="mt-1 rounded-lg bg-surface p-2.5 shadow-[0px_1px_3px_0px_rgba(0,0,0,0.06)]">{newFolderField}</div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setCreating(true)}
+              className="self-start rounded-lg px-2.5 pt-2 pb-1 text-[13px] font-medium text-muted transition-colors hover:text-ink"
+            >
+              + New folder
+            </button>
+          )}
+        </nav>
+
+        {/* ---- Files in the open folder ---- */}
+        <section
+          aria-label={selected ? `${selected.name} files` : "Files"}
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onDrop={onDrop}
+          className="flex min-w-0 flex-1 flex-col gap-3.5 p-6"
+        >
+          {selected ? (
+            <>
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <h2 className="truncate text-base font-bold text-ink">{selected.name}</h2>
+                  <p className="text-xs text-muted">{plural(selected.documents.length, "file", "files")}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fileInput.current?.click()}
+                  className="shrink-0 rounded-[10px] bg-ink px-3.5 py-2.25 text-[13px] font-semibold text-surface transition-colors hover:bg-ink/90"
+                >
+                  + Upload
+                </button>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  multiple
+                  accept={ACCEPTED_FILES}
+                  tabIndex={-1}
+                  aria-hidden
+                  className="sr-only"
+                  onChange={(e) => {
+                    void uploadFiles(Array.from(e.target.files ?? []));
+                    e.target.value = ""; // so the same file can be picked again
+                  }}
+                />
+              </div>
+
+              {notice && (
+                <div
+                  role={notice.kind === "error" ? "alert" : "status"}
+                  className={`flex items-center justify-between gap-4 rounded-xl px-3.5 py-3 text-[13px] font-medium ${
+                    notice.kind === "error" ? "bg-danger-soft text-danger" : "bg-followed text-ink"
+                  }`}
+                >
+                  <span className="min-w-0 wrap-break-word">{notice.text}</span>
+                  <div className="flex shrink-0 gap-3">
+                    {notice.kind === "moved" && (
+                      <button
+                        type="button"
+                        onClick={() => selectFolder(notice.folderId)}
+                        className="font-semibold underline-offset-2 hover:underline"
+                      >
+                        Open folder
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setNotice(null)}
+                      className="font-semibold underline-offset-2 hover:underline"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {failed.length > 0 && (
+                <div role="alert" className="flex flex-col gap-1.5 rounded-xl bg-danger-soft px-3.5 py-3 text-[13px] text-danger">
+                  <div className="flex items-start justify-between gap-4">
+                    <p className="font-semibold">
+                      {failed.length === 1 ? "This file couldn’t be uploaded:" : "These files couldn’t be uploaded:"}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setUploads((prev) => prev.filter((u) => !u.error))}
+                      className="shrink-0 font-semibold underline-offset-2 hover:underline"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                  <ul className="flex flex-col gap-0.5">
+                    {failed.map((u) => (
+                      <li key={u.key} className="wrap-break-word">
+                        <span className="font-medium">{u.name}</span> – {u.error}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {(pending.length > 0 || selected.documents.length > 0) && (
+                <ul className="flex flex-col gap-3.5">
+                  {pending.map((u) => (
+                    <li
+                      key={u.key}
+                      aria-busy
+                      className="flex animate-pulse items-center gap-3 rounded-xl border border-dashed border-border px-3.25 py-2.75"
+                    >
+                      <FileTypeBadge type={/\.pdf$/i.test(u.name) ? "PDF" : "DOCX"} />
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <p className="truncate text-sm font-semibold text-ink">{u.name}</p>
+                        <p className="text-xs text-muted">Uploading…</p>
+                      </div>
+                    </li>
+                  ))}
+                  {selected.documents.map((document) => (
+                    <DocumentRow
+                      key={document.documentId}
+                      document={document}
+                      onDelete={() => setDialog({ kind: "delete-document", document })}
+                      onMove={folders.length > 1 ? () => setDialog({ kind: "move-document", document }) : undefined}
+                      dragging={draggingDoc?.documentId === document.documentId}
+                      onDragStart={() => setDraggingDoc(document)}
+                      onDragEnd={() => {
+                        setDraggingDoc(null);
+                        setDropTargetId(null);
+                      }}
+                    />
+                  ))}
+                </ul>
+              )}
+
+              <button
+                type="button"
+                onClick={() => fileInput.current?.click()}
+                className={`flex flex-col items-center gap-1 rounded-xl border-[1.5px] border-dashed px-4 py-5 text-center transition-colors ${
+                  dragOver ? "border-accent bg-accent-soft/60" : "border-border hover:border-muted/50 hover:bg-subtle/60"
+                } ${selected.documents.length === 0 && pending.length === 0 ? "flex-1 justify-center" : ""}`}
+              >
+                <span className="text-[13px] font-semibold text-ink">
+                  {dragOver ? "Drop to upload" : "Drop a CV or personal letter here"}
+                </span>
+                <span className="text-xs text-muted">PDF or DOCX, up to 10 MB · or click to choose</span>
+              </button>
+            </>
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border-[1.5px] border-dashed border-border p-10 text-center">
+              <FolderIcon />
+              <p className="text-base font-semibold text-ink">You don’t have any folders yet</p>
+              <p className="max-w-sm text-sm text-muted">
+                Create a folder, like “Tech internships” or “General”, then upload your CVs and personal letters to it.
+              </p>
+              {!creating && (
+                <button
+                  type="button"
+                  onClick={() => setCreating(true)}
+                  className="mt-2 rounded-[10px] bg-ink px-4 py-2.5 text-sm font-semibold text-surface hover:bg-ink/90"
+                >
+                  Create your first folder
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {dialog?.kind === "delete-folder" && (
+        <ConfirmDialog
+          title={`Delete “${dialog.folder.name}”?`}
+          confirmLabel="Delete folder"
+          onConfirm={confirmDeleteFolder}
+          onClose={() => setDialog(null)}
+        >
+          {dialog.folder.documents.length > 0
+            ? `Its ${plural(dialog.folder.documents.length, "file", "files")} will be deleted too. This can’t be undone.`
+            : "This can’t be undone."}
+        </ConfirmDialog>
+      )}
+
+      {dialog?.kind === "move-document" && (
+        <MoveDocumentDialog
+          document={dialog.document}
+          folders={folders}
+          onMove={confirmMove}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
+      {dialog?.kind === "delete-document" && (
+        <ConfirmDialog
+          title={`Delete “${dialog.document.fileName}”?`}
+          confirmLabel="Delete file"
+          onConfirm={confirmDeleteDocument}
+          onClose={() => setDialog(null)}
+        >
+          This can’t be undone.
+        </ConfirmDialog>
+      )}
+    </div>
+  );
+}

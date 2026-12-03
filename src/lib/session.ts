@@ -15,6 +15,11 @@ export async function createSession(token: string) {
   });
 }
 
+/** The JWT for the current request, if the user is signed in. */
+export async function getSessionToken(): Promise<string | undefined> {
+  return (await cookies()).get(SESSION_COOKIE)?.value;
+}
+
 export async function deleteSession() {
   (await cookies()).delete(SESSION_COOKIE);
 }

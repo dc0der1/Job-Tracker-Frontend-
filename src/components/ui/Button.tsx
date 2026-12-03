@@ -11,15 +11,15 @@ const variants: Record<Variant, string> = {
   primary: "bg-ink text-surface hover:bg-ink/90",
   secondary: "border border-border bg-surface text-ink hover:bg-subtle",
   ghost: "text-ink hover:bg-subtle",
-  inverse: "bg-surface text-ink hover:bg-bg",
-  "outline-dark": "border border-on-dark-border text-surface hover:bg-white/5",
+  inverse: "bg-on-panel text-panel hover:bg-on-panel/90",
+  "outline-dark": "border border-on-dark-border text-on-panel hover:bg-white/5",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "px-[14px] py-[9px]",
+  sm: "px-3.5 py-2.25",
   md: "px-5 py-3",
-  lg: "px-[26px] py-4",
-  block: "w-full px-5 py-[15px]",
+  lg: "px-6.5 py-4",
+  block: "w-full px-5 py-3.75",
 };
 
 type CommonProps = {
@@ -41,9 +41,13 @@ type ButtonAsButton = CommonProps & { href?: undefined } & Omit<
 
 export type ButtonProps = ButtonAsLink | ButtonAsButton;
 
+/** The button look, for elements Button can't render (e.g. a plain <a> that must do a full page load). */
+export const buttonClasses = (variant: Variant = "primary", size: Size = "md", className = "") =>
+  `${base} ${variants[variant]} ${sizes[size]} ${className}`;
+
 export function Button(props: ButtonProps) {
   const { variant = "primary", size = "md", className = "", children } = props;
-  const classes = `${base} ${variants[variant]} ${sizes[size]} ${className}`;
+  const classes = buttonClasses(variant, size, className);
 
   if (props.href !== undefined) {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars

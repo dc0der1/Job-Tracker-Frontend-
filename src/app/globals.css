@@ -1,25 +1,96 @@
 @import "tailwindcss";
 
-/* Design tokens from the Figma "Job Tracker" file (color/* variables). */
+/* `dark:` utilities apply when <html> has the "dark" class (set by the theme
+   script in the root layout), instead of following the OS setting directly. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens from the Figma "Job Tracker" file (color/* variables).
+   Utilities read the CSS variables below, so switching theme only swaps the
+   variables' values. */
 @theme inline {
-  --color-ink: #16181d;
-  --color-muted: #5e6370;
-  --color-surface: #ffffff;
-  --color-bg: #f6f4ef;
-  --color-subtle: #efece4;
-  --color-border: #e4e1d8;
-  --color-accent: #2f4bd6;
-  --color-accent-soft: #e6eafb;
-  --color-accent-light: #9db0ff;
-  --color-applied: #dce5fb;
-  --color-interviewed: #fcebc9;
-  --color-followed: #d8f0e2;
-  --color-danger: #c2362b;
-  --color-on-dark-muted: #b7bbc6;
-  --color-on-dark-border: #3a3e48;
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-surface: var(--surface);
+  --color-bg: var(--bg);
+  --color-subtle: var(--subtle);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-light: var(--accent-light);
+  --color-applied: var(--applied);
+  --color-interviewed: var(--interviewed);
+  --color-followed: var(--followed);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  /* A dark block that stays dark in both themes (final CTA, auth side panel). */
+  --color-panel: var(--panel);
+  --color-on-panel: var(--on-panel);
+  --color-on-dark-muted: var(--on-dark-muted);
+  --color-on-dark-border: var(--on-dark-border);
 
   --font-sans: var(--font-jakarta);
   --font-serif: var(--font-instrument-serif);
+
+  /* The design uses one line height (1.5) for every text size, so the named
+     sizes (text-xs, text-sm, ...) keep it instead of Tailwind's per-size ones.
+     Use leading-* to change it on an element. */
+  --text-xs--line-height: 1.5;
+  --text-sm--line-height: 1.5;
+  --text-base--line-height: 1.5;
+  --text-lg--line-height: 1.5;
+  --text-xl--line-height: 1.5;
+  --text-2xl--line-height: 1.5;
+  --text-3xl--line-height: 1.5;
+  --text-4xl--line-height: 1.5;
+  --text-5xl--line-height: 1.5;
+  --text-6xl--line-height: 1.5;
+  --text-7xl--line-height: 1.5;
+}
+
+:root {
+  color-scheme: light;
+  --ink: #16181d;
+  --muted: #5e6370;
+  --surface: #ffffff;
+  --bg: #f6f4ef;
+  --subtle: #efece4;
+  --border: #e4e1d8;
+  --accent: #2f4bd6;
+  --accent-soft: #e6eafb;
+  --accent-light: #9db0ff;
+  --applied: #dce5fb;
+  --interviewed: #fcebc9;
+  --followed: #d8f0e2;
+  --danger: #c2362b;
+  --danger-soft: #fbe3e0;
+  --panel: #16181d;
+  --on-panel: #ffffff;
+  --on-dark-muted: #b7bbc6;
+  --on-dark-border: #3a3e48;
+}
+
+/* Dark theme: same warm neutrals, inverted. Chip colors are deep tints so the
+   (now light) ink text on them stays readable. */
+.dark {
+  color-scheme: dark;
+  --ink: #edece8;
+  --muted: #9a9fab;
+  --surface: #1b1d22;
+  --bg: #121317;
+  --subtle: #23262c;
+  --border: #30333b;
+  --accent: #8c9dff;
+  --accent-soft: #283058;
+  --accent-light: #9db0ff;
+  --applied: #25335a;
+  --interviewed: #4b3b1b;
+  --followed: #1d3f2e;
+  --danger: #f2766b;
+  --danger-soft: #3d211e;
+  --panel: #20232a;
+  --on-panel: #f4f3ef;
+  --on-dark-muted: #b7bbc6;
+  --on-dark-border: #3a3e48;
 }
 
 html {

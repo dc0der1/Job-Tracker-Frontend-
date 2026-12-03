@@ -26,7 +26,7 @@ export function Features() {
   return (
     <section
       id="features"
-      className="flex scroll-mt-6 flex-col items-center gap-14 border-b border-border bg-surface px-6 py-20 md:px-10 md:py-28 xl:px-[120px]"
+      className="flex scroll-mt-6 flex-col items-center gap-14 border-b border-border bg-surface px-6 py-20 md:px-10 md:py-28 xl:px-30"
     >
       <SectionHeading
         eyebrow="FEATURES"
@@ -38,13 +38,13 @@ export function Features() {
         description="Three simple building blocks that replace the messy spreadsheet, the scattered notes and the “final_v7.pdf” in your Downloads folder."
       />
 
-      <div className="grid w-full max-w-[1200px] gap-6 md:grid-cols-3">
+      <div className="grid w-full max-w-300 gap-6 md:grid-cols-3">
         {features.map((feature) => (
-          <article key={feature.title} className="flex flex-col items-start gap-[14px] rounded-[18px] bg-bg p-7">
-            <div className={`flex size-11 items-center justify-center rounded-[12px] ${feature.iconBg}`}>
-              <Image src={feature.icon} alt="" width={22} height={22} />
+          <article key={feature.title} className="flex flex-col items-start gap-3.5 rounded-[18px] bg-bg p-7">
+            <div className={`flex size-11 items-center justify-center rounded-xl ${feature.iconBg}`}>
+              <Image src={feature.icon} alt="" width={22} height={22} className="dark:invert" />
             </div>
-            <h3 className="mt-[6px] text-[20px] font-bold tracking-[-0.2px] text-ink">{feature.title}</h3>
+            <h3 className="mt-1.5 text-xl font-bold tracking-[-0.2px] text-ink">{feature.title}</h3>
             <p className="text-[15px] leading-[1.6] text-muted">{feature.body}</p>
           </article>
         ))}

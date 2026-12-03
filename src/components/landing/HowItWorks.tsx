@@ -22,7 +22,7 @@ export function HowItWorks() {
   return (
     <section
       id="how-it-works"
-      className="flex scroll-mt-6 flex-col items-center gap-14 border-b border-border bg-surface px-6 py-20 md:px-10 md:py-28 xl:px-[120px]"
+      className="flex scroll-mt-6 flex-col items-center gap-14 border-b border-border bg-surface px-6 py-20 md:px-10 md:py-28 xl:px-30"
     >
       <SectionHeading
         eyebrow="HOW IT WORKS"
@@ -33,7 +33,7 @@ export function HowItWorks() {
         }
       />
 
-      <ol className="grid w-full max-w-[1200px] gap-10 md:grid-cols-3 md:gap-6">
+      <ol className="grid w-full max-w-300 gap-10 md:grid-cols-3 md:gap-6">
         {steps.map((step) => (
           <li key={step.number} className="flex flex-col gap-3 border-t-2 border-ink pt-6">
             <span className="text-[15px] font-bold text-accent">{step.number}</span>

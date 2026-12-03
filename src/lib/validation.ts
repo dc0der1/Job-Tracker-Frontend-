@@ -1,10 +1,12 @@
 /**
- * Form validation shared by the auth forms (client) and the auth server actions.
+ * Form validation shared by the client components and the server actions.
  *
  * The rules and messages mirror the Spring Boot backend so users see the same
  * wording whether a check fails in the browser or on the server:
  *   - CreateUserRequest.java (register)
  *   - UserService.signInUser (login)
+ *   - CreateColumnRequest.java / UpdateColumnRequest.java (columns)
+ *   - JobDetailsRequest.java (jobs)
  */
 
 export const MESSAGES = {
@@ -17,6 +19,9 @@ export const MESSAGES = {
   passwordWeak:
     "Your password has to have all these criteria. At least one upper & lowercase, number, special symbol and 8 characters long.",
   invalidLogin: "Invalid email or password",
+  columnNameBlank: "Column name cannot be blank",
+  columnNameLong: "Please make sure your column name is at most 30 characters.",
+  sessionExpired: "Your session has expired. Please log in again.",
   serverUnreachable: "We couldn’t reach the server. Please check your connection and try again.",
   serverError: "Something went wrong on our side. Please try again in a moment.",
 } as const;
@@ -56,4 +61,77 @@ export function validateLogin(fields: LoginFields): FieldErrors<LoginFields> {
   return errors;
 }
 
-export const hasErrors = (errors: object) => Object.keys(errors).length > 0;
+/** Mirrors CreateColumnRequest / UpdateColumnRequest.name (@NotBlank, @Size(max = 30)). */
+export const COLUMN_NAME_MAX = 30;
+
+export function validateColumnName(name: string): string | undefined {
+  const trimmed = name.trim();
+  if (trimmed.length === 0) return MESSAGES.columnNameBlank;
+  if (trimmed.length > COLUMN_NAME_MAX) return MESSAGES.columnNameLong;
+  return undefined;
+}
+
+/** The job form's fields, as strings straight from the inputs ("" = left empty). */
+export type JobFields = {
+  company: string;
+  position: string;
+  appliedDate: string;
+  description: string;
+  contactName: string;
+  contactRole: string;
+  contactType: string;
+  source: string;
+};
+
+/** Mirrors JobDetailsRequest: required fields and the @Size limits, with the same messages. */
+export const JOB_LIMITS = {
+  company: { max: 100, long: "Please make sure the company is at most 100 characters." },
+  position: { max: 100, long: "Please make sure the position is at most 100 characters." },
+  description: { max: 2000, long: "Please make sure the description is at most 2000 characters." },
+  contactName: { max: 100, long: "Please make sure the contact's name is at most 100 characters." },
+  contactRole: { max: 100, long: "Please make sure the contact's position is at most 100 characters." },
+  source: { max: 500, long: "Please make sure the source is at most 500 characters." },
+} as const satisfies Partial<Record<keyof JobFields, { max: number; long: string }>>;
+
+export const JOB_MESSAGES = {
+  companyBlank: "Company cannot be blank",
+  positionBlank: "Position cannot be blank",
+  dateInvalid: "Please enter a valid date.",
+} as const;
+
+export function validateJob(fields: JobFields): FieldErrors<JobFields> {
+  const errors: FieldErrors<JobFields> = {};
+
+  if (isBlank(fields.company)) errors.company = JOB_MESSAGES.companyBlank;
+  if (isBlank(fields.position)) errors.position = JOB_MESSAGES.positionBlank;
+
+  for (const [field, { max, long }] of Object.entries(JOB_LIMITS) as [keyof typeof JOB_LIMITS, { max: number; long: string }][]) {
+    if (!errors[field] && fields[field].trim().length > max) errors[field] = long;
+  }
+
+  if (fields.appliedDate && !/^\d{4}-\d{2}-\d{2}$/.test(fields.appliedDate)) errors.appliedDate = JOB_MESSAGES.dateInvalid;
+
+  return errors;
+}
+
+/** Mirrors CreateKanbanRequest / UpdateKanbanRequest. */
+export type BoardFields = { title: string; description: string };
+
+export const BOARD_LIMITS = { titleMin: 4, titleMax: 50, descriptionMax: 255 } as const;
+
+export const BOARD_MESSAGES = {
+  titleBlank: "Kanban title cannot be blank",
+  titleSize: "Please make sure your kanban title is between 4-50 characters",
+  descriptionLong: "Please make sure your kanban description is at most 255 characters.",
+} as const;
+
+export function validateBoard(fields: BoardFields): FieldErrors<BoardFields> {
+  const errors: FieldErrors<BoardFields> = {};
+  const title = fields.title.trim();
+  if (title.length === 0) errors.title = BOARD_MESSAGES.titleBlank;
+  else if (title.length < BOARD_LIMITS.titleMin || title.length > BOARD_LIMITS.titleMax) errors.title = BOARD_MESSAGES.titleSize;
+  if (fields.description.trim().length > BOARD_LIMITS.descriptionMax) errors.description = BOARD_MESSAGES.descriptionLong;
+  return errors;
+}
+
+export const hasErrors =(errors: object) => Object.keys(errors).length > 0;

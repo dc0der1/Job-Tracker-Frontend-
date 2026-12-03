@@ -23,13 +23,13 @@ export function SectionHeading({
     >
       <p className="text-[13px] font-bold tracking-[1.04px] text-accent">{eyebrow}</p>
       <h2
-        className={`text-[36px] font-bold leading-[1.1] tracking-[-0.03em] text-ink md:text-[48px] ${centered ? "max-w-[760px]" : ""}`}
+        className={`text-4xl font-bold leading-[1.1] tracking-[-0.03em] text-ink md:text-5xl ${centered ? "max-w-190" : ""}`}
       >
         {title}
       </h2>
       {description && (
         <p
-          className={`text-[17px] leading-[1.55] text-muted md:text-[18px] ${centered ? "max-w-[620px]" : ""}`}
+          className={`text-[17px] leading-[1.55] text-muted md:text-lg ${centered ? "max-w-155" : ""}`}
         >
           {description}
         </p>

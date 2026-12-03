@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 30 30">
+  <!-- The Trackr mark (same as public/icons/logo-mark.svg). In a dark browser theme it
+       switches to the light mark, like the logo in the app header. -->
+  <style>
+    .tile { fill: #16181D; }
+    .bar { fill: #F6F4EF; }
+    .accent { fill: #7C93F2; }
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #F6F4EF; }
+      .bar { fill: #16181D; }
+      .accent { fill: #2F4BD6; }
+    }
+  </style>
+  <rect class="tile" width="30" height="30" rx="8" />
+  <rect class="bar" x="7" y="8" width="4" height="14" rx="2" />
+  <rect class="bar" x="13" y="8" width="4" height="9" rx="2" />
+  <rect class="accent" x="19" y="8" width="4" height="5" rx="2" />
+</svg>

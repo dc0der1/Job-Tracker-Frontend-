@@ -1,0 +1,32 @@
+import { logout } from "@/actions/auth";
+import { Button } from "@/components/ui/Button";
+import { DashboardNav } from "@/components/ui/DashboardNav";
+import { Logo } from "@/components/ui/Logo";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
+
+// Visitors without a session are redirected to /login by src/proxy.ts before
+// anything under /dashboard renders. The pages load their data per request
+// behind <Suspense>.
+export default function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
+  return (
+    <div className="flex min-h-screen flex-1 flex-col bg-bg">
+      {/* On small screens the Boards / Documents tabs get their own row below. */}
+      <header className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-border bg-surface px-6 py-4 md:px-10">
+        <Logo />
+        <div className="order-last w-full sm:order-none sm:w-auto">
+          <DashboardNav />
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <ThemeToggle />
+          <form action={logout}>
+            <Button type="submit" variant="secondary" size="sm">
+              Log out
+            </Button>
+          </form>
+        </div>
+      </header>
+
+      <main className="flex flex-1 flex-col px-6 py-8 md:px-10">{children}</main>
+    </div>
+  );
+}

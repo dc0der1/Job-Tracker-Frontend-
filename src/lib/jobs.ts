@@ -1,0 +1,50 @@
+/** Job helpers shared by the browser and the server (no server-only imports). */
+
+/** Mirrors the backend's ContactType enum. */
+export const CONTACT_TYPES = ["EMAIL", "PHONE", "IN_PERSON", "LINKEDIN", "OTHER"] as const;
+export type ContactType = (typeof CONTACT_TYPES)[number];
+
+export const CONTACT_TYPE_LABELS: Record<ContactType, string> = {
+  EMAIL: "Email",
+  PHONE: "Phone",
+  IN_PERSON: "In person",
+  LINKEDIN: "LinkedIn",
+  OTHER: "Other",
+};
+
+/** Badge colors for the company's initial; each company always gets the same one. */
+const BADGE_COLORS = ["#1db954", "#e4572e", "#0a54c2", "#1f2a44", "#c48a00", "#0a7cff", "#7c4dff", "#00897b", "#d81b60"];
+
+export function badgeColor(company: string): string {
+  let hash = 0;
+  for (const char of company.trim().toLowerCase()) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return BADGE_COLORS[Math.abs(hash) % BADGE_COLORS.length];
+}
+
+/** "2026-11-12" -> "12 Nov" (the year is added when it isn't the current one). */
+export function formatAppliedDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(y === new Date().getFullYear() ? {} : { year: "numeric" }),
+  });
+}
+
+/** Today's date as YYYY-MM-DD in the user's own time zone. */
+export function todayIso(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** Turns a source into a link only when it is an http(s) URL. */
+export function sourceHref(source: string): string | null {
+  try {
+    const url = new URL(source.trim());
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}

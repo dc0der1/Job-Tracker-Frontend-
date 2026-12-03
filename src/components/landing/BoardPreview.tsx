@@ -3,19 +3,19 @@ import type { Job } from "@/components/ui/JobCard";
 
 const sampleJobs: Record<string, Job[]> = {
   "Applied": [
-    { company: "Spotify", brandColor: "#1db954", title: "Backend Engineer Intern", date: "12 Nov", location: "Stockholm" },
-    { company: "Klarna", brandColor: "#ff8faf", title: "Data Analyst Trainee", date: "18 Nov", location: "Remote" },
-    { company: "Ericsson", brandColor: "#0a54c2", title: "Software Developer Intern", date: "21 Nov", location: "Kista" },
+    { company: "Spotify", brandColor: "#1db954", title: "Backend Engineer Intern", meta: ["12 Nov", "Stockholm"] },
+    { company: "Klarna", brandColor: "#ff8faf", title: "Data Analyst Trainee", meta: ["18 Nov", "Remote"] },
+    { company: "Ericsson", brandColor: "#0a54c2", title: "Software Developer Intern", meta: ["21 Nov", "Kista"] },
   ],
   "Interviewed": [
-    { company: "Volvo Cars", brandColor: "#1f2a44", title: "UX Design Intern", date: "3 Dec", location: "Gothenburg" },
-    { company: "King", brandColor: "#e6a700", title: "Game Programmer Intern", date: "5 Dec", location: "Stockholm" },
+    { company: "Volvo Cars", brandColor: "#1f2a44", title: "UX Design Intern", meta: ["3 Dec", "Gothenburg"] },
+    { company: "King", brandColor: "#e6a700", title: "Game Programmer Intern", meta: ["5 Dec", "Stockholm"] },
   ],
   "Followed up": [
-    { company: "Truecaller", brandColor: "#0a7cff", title: "Android Engineer Intern", date: "28 Nov", location: "Stockholm" },
+    { company: "Truecaller", brandColor: "#0a7cff", title: "Android Engineer Intern", meta: ["28 Nov", "Stockholm"] },
   ],
   "Offer": [
-    { company: "IKEA", brandColor: "#0058a3", title: "Product Manager Trainee", date: "1 Dec", location: "Malmö" },
+    { company: "IKEA", brandColor: "#0058a3", title: "Product Manager Trainee", meta: ["1 Dec", "Malmö"] },
   ],
 };
 
@@ -30,10 +30,10 @@ export function BoardPreview() {
     >
       <div className="flex items-center justify-between gap-4 border-b border-border px-6 pt-5 pb-4.5">
         <div className="flex flex-col gap-1">
-          <p className="text-[12px] font-medium whitespace-pre text-muted">
+          <p className="text-xs font-medium whitespace-pre text-muted">
             {"My boards  /  Summer internships 2027"}
           </p>
-          <p className="text-[20px] font-bold tracking-[-0.2px] text-ink">Summer internships 2027</p>
+          <p className="text-xl font-bold tracking-[-0.2px] text-ink">Summer internships 2027</p>
           <p className="text-[13px] text-muted">Software and product roles in Stockholm or remote</p>
         </div>
         <div className="hidden shrink-0 gap-2 sm:flex">
@@ -53,7 +53,7 @@ export function BoardPreview() {
           ))}
 
           <div className="flex min-w-px flex-1 flex-col items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] border-dashed border-border text-muted">
-            <span className="text-[24px] font-medium">+</span>
+            <span className="text-2xl font-medium">+</span>
             <span className="text-[13px] font-semibold">Add column</span>
           </div>
 

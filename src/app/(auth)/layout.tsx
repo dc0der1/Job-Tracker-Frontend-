@@ -3,28 +3,28 @@ import { JobCard, type Job } from "@/components/ui/JobCard";
 import { Logo } from "@/components/ui/Logo";
 
 const sampleJobs: Job[] = [
-  { company: "Spotify", brandColor: "#1db954", title: "Backend Engineer Intern", date: "12 Nov", location: "Stockholm" },
-  { company: "Volvo Cars", brandColor: "#1f2a44", title: "UX Design Intern", date: "3 Dec", location: "Gothenburg" },
-  { company: "IKEA", brandColor: "#0058a3", title: "Product Manager Trainee", date: "1 Dec", location: "Malmö" },
+  { company: "Spotify", brandColor: "#1db954", title: "Backend Engineer Intern", meta: ["12 Nov", "Stockholm"] },
+  { company: "Volvo Cars", brandColor: "#1f2a44", title: "UX Design Intern", meta: ["3 Dec", "Gothenburg"] },
+  { company: "IKEA", brandColor: "#0058a3", title: "Product Manager Trainee", meta: ["1 Dec", "Malmö"] },
 ];
 
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-screen flex-1 bg-bg">
-      <aside className="hidden w-[54%] flex-col justify-between gap-12 bg-ink p-14 lg:flex">
+      <aside className="hidden w-[54%] flex-col justify-between gap-12 bg-panel p-14 lg:flex">
         <Logo tone="light" />
         <div aria-hidden className="flex flex-col gap-3 pl-10">
           {sampleJobs.map((job) => (
-            <JobCard key={job.company} job={job} className="w-[300px]" />
+            <JobCard key={job.company} job={job} className="w-75" />
           ))}
         </div>
-        <div className="flex flex-col gap-[14px]">
-          <p className="text-[40px] leading-[1.1] font-bold tracking-[-1px] text-surface">
+        <div className="flex flex-col gap-3.5">
+          <p className="text-[40px] leading-[1.1] font-bold tracking-[-1px] text-on-panel">
             Your job hunt,
             <br />
             <SerifAccent className="text-accent-light">finally</SerifAccent> in one place.
           </p>
-          <p className="max-w-[440px] text-[16px] leading-[1.55] text-on-dark-muted">
+          <p className="max-w-110 text-base leading-[1.55] text-on-dark-muted">
             Boards, custom columns and a home for every CV and personal letter.
           </p>
         </div>

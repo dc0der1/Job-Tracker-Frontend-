@@ -1,7 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { postJson, type LoginResponse, type UserResponse } from "@/lib/api";
+import { apiRequest, postJson, type KanbanResponse, type LoginResponse, type UserResponse } from "@/lib/api";
+import { FIRST_BOARD } from "@/lib/board";
 import { createSession, deleteSession } from "@/lib/session";
 import {
   MESSAGES,
@@ -26,18 +27,18 @@ function genericFailure(result: { status: number }) {
   return result.status === 0 ? MESSAGES.serverUnreachable : MESSAGES.serverError;
 }
 
-/** Logs in against the backend and stores the JWT. Returns an error message on failure. */
-async function signIn(fields: LoginFields): Promise<string | null> {
+/** Logs in against the backend and stores the JWT. Returns the token, or an error message on failure. */
+async function signIn(fields: LoginFields): Promise<{ token: string } | { error: string }> {
   const result = await postJson<LoginResponse>("/api/user/login", fields);
   if (result.ok && result.data?.token) {
     await createSession(result.data.token);
-    return null;
+    return { token: result.data.token };
   }
   if (!result.ok && result.status === 400) {
     // Backend body: { "Invalid login": "Invalid email or password" }
-    return result.body?.["Invalid login"] ?? MESSAGES.invalidLogin;
+    return { error: result.body?.["Invalid login"] ?? MESSAGES.invalidLogin };
   }
-  return genericFailure(result);
+  return { error: genericFailure(result) };
 }
 
 export async function login(
@@ -49,8 +50,8 @@ export async function login(
   const errors = validateLogin(fields);
   if (hasErrors(errors)) return { errors };
 
-  const failure = await signIn(fields);
-  if (failure) return { formError: failure };
+  const signedIn = await signIn(fields);
+  if ("error" in signedIn) return { formError: signedIn.error };
 
   redirect("/dashboard");
 }
@@ -82,13 +83,21 @@ export async function register(
   }
 
   // The register endpoint doesn't return a token, so sign the new user in
-  // straight away and take them to their dashboard.
-  const failure = await signIn({ email: fields.email, password: fields.password });
-  if (failure) {
+  // straight away.
+  const signedIn = await signIn({ email: fields.email, password: fields.password });
+  if ("error" in signedIn) {
     return { formError: "Your account was created, but we couldn’t log you in automatically. Please log in." };
   }
 
-  redirect("/dashboard");
+  // Every new account starts with one board (with the default columns) and
+  // lands on it. Doing this once at sign-up, rather than whenever the user has
+  // no boards, means a user who deletes all their boards doesn't get one back.
+  // If it fails, the boards page lets them create one themselves.
+  const board = await apiRequest<KanbanResponse>("POST", "/api/kanban/create", {
+    token: signedIn.token,
+    body: FIRST_BOARD,
+  });
+  redirect(board.ok ? `/dashboard/${board.data.kanbanId}` : "/dashboard");
 }
 
 export async function logout() {
