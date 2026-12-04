@@ -55,12 +55,6 @@ async function Plan({ searchParams }: Pick<PageProps<"/dashboard/plan">, "search
 
 const hasLocked = (account: AccountResponse) => account.lockedBoards + account.lockedFolders + account.lockedFiles > 0;
 
-/**
- * Who to ask for a copy of locked files. Set SUPPORT_EMAIL on the server;
- * without it the note points to the account's own options only.
- */
-const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL;
-
 /** What's locked because it's beyond the free plan, and what can still be done with it. */
 function Locked({ account }: { account: AccountResponse }) {
   return (
@@ -87,18 +81,11 @@ function Locked({ account }: { account: AccountResponse }) {
           </li>
         )}
         <li>
-          Need a copy of your locked files?{" "}
-          {SUPPORT_EMAIL ? (
-            <>
-              Email{" "}
-              <a href={`mailto:${SUPPORT_EMAIL}?subject=Copy%20of%20my%20locked%20files`} className="font-semibold text-accent hover:underline">
-                {SUPPORT_EMAIL}
-              </a>{" "}
-              from your account’s address and we’ll send them to you.
-            </>
-          ) : (
-            "Contact us and we’ll send them to you."
-          )}
+          Need a copy of a locked file? You can still open or download it from{" "}
+          <Link href="/dashboard/documents" className="font-semibold text-accent hover:underline">
+            Documents
+          </Link>
+          .
         </li>
       </ul>
     </section>

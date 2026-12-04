@@ -166,7 +166,11 @@ function DocumentRow({
         </div>
         <ActionMenu
           label={`${document.fileName} options`}
-          actions={[{ label: "Delete file", onSelect: onDelete, danger: true }]}
+          actions={[
+            // The owner can always take a copy of a locked file.
+            { label: isPdf ? "Open" : "Download", onSelect: () => openDocument(document) },
+            { label: "Delete file", onSelect: onDelete, danger: true },
+          ]}
         />
       </li>
     );
@@ -604,17 +608,19 @@ export function DocumentsView({
                 <div className="flex flex-col gap-1 rounded-xl bg-subtle px-3.5 py-3 text-[13px] text-ink">
                   <p className="font-semibold">This folder is locked on the free plan.</p>
                   <p className="text-muted">
-                    Its files are kept safe, but they can’t be opened, moved or added to. You can delete them, or{" "}
+                    Its files are kept safe. You can still open, download or delete them, but not move them or add new
+                    ones. To use the folder again,{" "}
                     <Link href="/dashboard/plan" className="font-semibold text-accent hover:underline">
                       upgrade to Premium
-                    </Link>{" "}
-                    to use them again.
+                    </Link>
+                    .
                   </p>
                 </div>
               ) : (
                 selected.documents.some((d) => d.locked) && (
                   <p className="text-[13px] text-muted">
-                    Files marked with a lock are beyond the free plan and can only be deleted.{" "}
+                    Files marked with a lock are beyond the free plan: you can open, download or delete them, but not move
+                    them.{" "}
                     <Link href="/dashboard/plan" className="font-semibold text-accent hover:underline">
                       See plans
                     </Link>

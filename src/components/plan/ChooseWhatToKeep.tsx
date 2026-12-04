@@ -137,14 +137,10 @@ export function ChooseWhatToKeep({
         })}
       </Section>
 
-      {/* Stays in view while scrolling long lists. */}
+      {/* Stays in view while scrolling long lists. The button is on the left, so badges hosts put in the
+          bottom-right corner (like Netlify's) can't cover it. */}
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 px-6 py-4 backdrop-blur md:px-10">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className={`text-sm ${valid ? "text-muted" : "font-semibold text-danger"}`} role="status">
-            {valid
-              ? `Keeping ${plural(boardIds.size, "board", "boards")}, ${plural(folderIds.size, "folder", "folders")} and ${plural(keptDocuments.length, "file", "files")}.`
-              : overMessage(over, limits)}
-          </p>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <button
             type="button"
             disabled={!valid}
@@ -153,6 +149,11 @@ export function ChooseWhatToKeep({
           >
             Keep these
           </button>
+          <p className={`text-sm ${valid ? "text-muted" : "font-semibold text-danger"}`} role="status">
+            {valid
+              ? `Keeping ${plural(boardIds.size, "board", "boards")}, ${plural(folderIds.size, "folder", "folders")} and ${plural(keptDocuments.length, "file", "files")}.`
+              : overMessage(over, limits)}
+          </p>
         </div>
       </div>
 

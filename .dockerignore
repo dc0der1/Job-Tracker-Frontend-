@@ -1,0 +1,8 @@
+# Never send secrets or local builds into the image build.
+.env*
+!.env.example
+node_modules
+.next
+.git
+.netlify
+*.log

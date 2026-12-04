@@ -21,17 +21,13 @@ const PROXY_SECRET = process.env.API_PROXY_SECRET;
 
 /**
  * The visitor's address, so the backend's rate limits apply per visitor rather
- * than to this server as a whole. Netlify sets x-nf-client-connection-ip;
- * x-forwarded-for covers other hosts and local development.
+ * than to this server as a whole. Cloud Run adds the address it received the
+ * request from to the end of X-Forwarded-For. Anything before it was sent by
+ * the visitor and could be made up, so only the last entry is used.
  */
 async function visitorIp(): Promise<string | undefined> {
   const h = await requestHeaders();
-  return (
-    h.get("x-nf-client-connection-ip") ??
-    h.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    h.get("x-real-ip") ??
-    undefined
-  );
+  return h.get("x-forwarded-for")?.split(",").at(-1)?.trim() || undefined;
 }
 
 export type ApiResult<T> =

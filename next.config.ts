@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // A self-contained server (.next/standalone) for the Docker image on Cloud Run.
+  output: "standalone",
   partialPrefetching: true,
   // Security headers on every page and route.
   async headers() {
