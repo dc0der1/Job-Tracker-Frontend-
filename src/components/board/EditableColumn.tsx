@@ -5,7 +5,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy, type Sorting
 import { CSS } from "@dnd-kit/utilities";
 import { deleteColumn, renameColumn } from "@/actions/columns";
 import type { ColumnResponse, JobResponse } from "@/lib/api";
-import { CONTACT_TYPE_LABELS, badgeColor, formatAppliedDate } from "@/lib/jobs";
+import { CONTACT_TYPE_LABELS, badgeColor, formatAppliedDate, formatPlace } from "@/lib/jobs";
 import { JobCard, type Job } from "@/components/ui/JobCard";
 import { ColumnMenu } from "./ColumnMenu";
 import { ColumnNameField } from "./ColumnNameField";
@@ -26,7 +26,7 @@ export const onlyOwnItems =
 
 const jobListStrategy = onlyOwnItems(verticalListSortingStrategy);
 
-/** A job as the shared JobCard shows it: company, position, applied date and contact type. */
+/** A job as the shared JobCard shows it: company, position, applied date, place and contact type. */
 export function toCardJob(job: JobResponse): Job {
   return {
     company: job.company,
@@ -34,6 +34,7 @@ export function toCardJob(job: JobResponse): Job {
     title: job.position,
     meta: [
       job.appliedDate ? formatAppliedDate(job.appliedDate) : null,
+      formatPlace(job.location, job.workMode) || null,
       job.contactType ? CONTACT_TYPE_LABELS[job.contactType] : null,
     ].filter((item): item is string => item !== null),
   };

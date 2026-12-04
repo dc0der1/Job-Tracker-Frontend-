@@ -162,19 +162,19 @@ function Usage({
   );
 }
 
-function limitsList(limits: PlanLimits) {
+function featureList(id: PlanId, limits: PlanLimits) {
   return [
     `${limits.maxBoards} boards`,
     `${limits.maxFolders} document folders`,
     `${limits.maxFiles} files`,
     `${formatStorageLimit(limits.maxStorage)} of storage for CVs and letters`,
+    ...(id === "PREMIUM" ? ["Monthly application report for Arbetsförmedlingen, with PDF and CSV downloads"] : []),
   ];
 }
 
 /** Planned for Premium, so the page says what's coming without promising a date. */
 const PLANNED = [
   "Follow-up and deadline reminders by email",
-  "Monthly application report for Arbetsförmedlingen",
   "Insights: response rate and which sources lead to interviews",
 ];
 
@@ -198,7 +198,7 @@ function PlanCard({ id, current }: { id: PlanId; current: boolean }) {
       </div>
 
       <ul className="flex flex-col gap-2.5 text-sm text-ink">
-        {limitsList(plan.limits).map((item) => (
+        {featureList(id, plan.limits).map((item) => (
           <li key={item} className="flex gap-2.5">
             <Check />
             {item}

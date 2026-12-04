@@ -2,7 +2,7 @@ import "server-only";
 import { headers as requestHeaders } from "next/headers";
 import type { DocumentType } from "./documents";
 import type { PlanId } from "./plans";
-import type { ContactType } from "./jobs";
+import type { ContactType, WorkMode } from "./jobs";
 
 /**
  * Thin client for the Spring Boot backend. Only used on the server (server
@@ -103,8 +103,33 @@ export type JobResponse = {
   contactName: string | null;
   contactRole: string | null;
   contactType: ContactType | null;
+  location: string | null;
+  workMode: WorkMode | null;
   source: string | null;
   sortOrder: number;
+};
+
+/** One application in the monthly report for Arbetsförmedlingen. */
+export type ReportApplicationResponse = {
+  jobId: string;
+  /** ISO date. */
+  appliedDate: string;
+  company: string;
+  position: string;
+  location: string | null;
+  workMode: WorkMode | null;
+  source: string | null;
+  /** The board the job is on. */
+  board: string;
+};
+
+export type ReportResponse = {
+  /** "2026-10". */
+  month: string;
+  /** ISO date the report is due. */
+  deadline: string;
+  /** Oldest first. */
+  applications: ReportApplicationResponse[];
 };
 
 export type ColumnResponse = {

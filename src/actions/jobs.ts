@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { apiRequest, isAuthFailure, type ApiResult, type ColumnResponse, type JobResponse } from "@/lib/api";
-import { CONTACT_TYPES } from "@/lib/jobs";
+import { CONTACT_TYPES, WORK_MODES } from "@/lib/jobs";
 import { deleteSession, getSessionToken } from "@/lib/session";
 import { MESSAGES, hasErrors, validateJob, type FieldErrors, type JobFields } from "@/lib/validation";
 
@@ -19,6 +19,8 @@ const JOB_FIELDS = new Set<string>([
   "contactRole",
   "contactType",
   "source",
+  "location",
+  "workMode",
 ]);
 
 async function requireToken(): Promise<string> {
@@ -61,6 +63,8 @@ function toDetails(fields: JobFields) {
     contactRole: optional(fields.contactRole),
     contactType,
     source: optional(fields.source),
+    location: optional(fields.location),
+    workMode: (WORK_MODES as readonly string[]).includes(fields.workMode) ? fields.workMode : null,
   };
 }
 

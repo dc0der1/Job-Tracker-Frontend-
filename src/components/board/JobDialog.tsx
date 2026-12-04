@@ -4,7 +4,7 @@ import { useId, useRef, useState, type SubmitEvent } from "react";
 import { FormField, fieldClass } from "@/components/ui/FormField";
 import { Modal, ModalCloseButton } from "@/components/ui/Modal";
 import type { JobResponse } from "@/lib/api";
-import { CONTACT_TYPES, CONTACT_TYPE_LABELS, sourceHref, todayIso } from "@/lib/jobs";
+import { CONTACT_TYPES, CONTACT_TYPE_LABELS, WORK_MODES, WORK_MODE_LABELS, sourceHref, todayIso } from "@/lib/jobs";
 import { JOB_LIMITS, hasErrors, validateJob, type FieldErrors, type JobFields } from "@/lib/validation";
 
 export type JobDialogMode = { kind: "create"; columnId: string } | { kind: "edit"; job: JobResponse };
@@ -33,6 +33,8 @@ function initialFields(mode: JobDialogMode): JobFields {
       contactRole: "",
       contactType: "",
       source: "",
+      location: "",
+      workMode: "",
     };
   }
   const { job } = mode;
@@ -45,6 +47,8 @@ function initialFields(mode: JobDialogMode): JobFields {
     contactRole: job.contactRole ?? "",
     contactType: job.contactType ?? "",
     source: job.source ?? "",
+    location: job.location ?? "",
+    workMode: job.workMode ?? "",
   };
 }
 
@@ -178,6 +182,39 @@ export function JobDialog({ mode, columns, onSubmit, onDelete, onClose }: JobDia
                 disabled={pending}
                 className={fieldClass(errors.appliedDate)}
               />
+            )}
+          </FormField>
+          <FormField label="Location" error={errors.location}>
+            {(a11y) => (
+              <input
+                {...a11y}
+                name="location"
+                value={fields.location}
+                onChange={(e) => set("location")(e.target.value)}
+                placeholder="e.g. Stockholm"
+                maxLength={JOB_LIMITS.location.max + 20}
+                disabled={pending}
+                className={fieldClass(errors.location)}
+              />
+            )}
+          </FormField>
+          <FormField label="Work mode" error={errors.workMode}>
+            {(a11y) => (
+              <select
+                {...a11y}
+                name="workMode"
+                value={fields.workMode}
+                onChange={(e) => set("workMode")(e.target.value)}
+                disabled={pending}
+                className={fieldClass(errors.workMode)}
+              >
+                <option value="">Not set</option>
+                {WORK_MODES.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {WORK_MODE_LABELS[mode]}
+                  </option>
+                ))}
+              </select>
             )}
           </FormField>
           <FormField

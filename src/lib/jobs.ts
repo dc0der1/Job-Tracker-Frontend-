@@ -12,6 +12,23 @@ export const CONTACT_TYPE_LABELS: Record<ContactType, string> = {
   OTHER: "Other",
 };
 
+/** Mirrors the backend's WorkMode enum. */
+export const WORK_MODES = ["ON_SITE", "REMOTE", "HYBRID"] as const;
+export type WorkMode = (typeof WORK_MODES)[number];
+
+export const WORK_MODE_LABELS: Record<WorkMode, string> = {
+  ON_SITE: "On-site",
+  REMOTE: "Remote",
+  HYBRID: "Hybrid",
+};
+
+/** "Stockholm (Hybrid)", "Remote", "Stockholm", or "" when neither is set. */
+export function formatPlace(location: string | null, workMode: WorkMode | null): string {
+  const mode = workMode ? WORK_MODE_LABELS[workMode] : "";
+  if (location && mode) return `${location} (${mode})`;
+  return location || mode;
+}
+
 /** Badge colors for the company's initial; each company always gets the same one. */
 const BADGE_COLORS = ["#1db954", "#e4572e", "#0a54c2", "#1f2a44", "#c48a00", "#0a7cff", "#7c4dff", "#00897b", "#d81b60"];
 

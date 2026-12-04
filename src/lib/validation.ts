@@ -82,6 +82,8 @@ export type JobFields = {
   contactRole: string;
   contactType: string;
   source: string;
+  location: string;
+  workMode: string;
 };
 
 /** Mirrors JobDetailsRequest: required fields and the @Size limits, with the same messages. */
@@ -92,6 +94,7 @@ export const JOB_LIMITS = {
   contactName: { max: 100, long: "Please make sure the contact's name is at most 100 characters." },
   contactRole: { max: 100, long: "Please make sure the contact's position is at most 100 characters." },
   source: { max: 500, long: "Please make sure the source is at most 500 characters." },
+  location: { max: 100, long: "Please make sure the location is at most 100 characters." },
 } as const satisfies Partial<Record<keyof JobFields, { max: number; long: string }>>;
 
 export const JOB_MESSAGES = {
