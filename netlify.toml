@@ -1,6 +1,11 @@
-# Netlify detects Next.js and deploys it with its own Next.js runtime.
-# Environment variables (API_URL, GOOGLE_*, APP_URL) are set in the Netlify UI,
-# not here: see DEPLOYMENT.md.
+# Next.js on Netlify needs the Next.js runtime plugin, which turns the build
+# into server functions. Netlify adds it automatically only for sites created
+# through its UI, so it's named here to cover every way of deploying (CLI,
+# API, uploads). Without it, the build is uploaded as plain files and every
+# page returns 404.
+# Environment variables (API_URL, GOOGLE_*, APP_URL, API_PROXY_SECRET,
+# NEXT_PUBLIC_TURNSTILE_SITE_KEY) are set in the Netlify UI, not here: see
+# DEPLOYMENT.md.
 
 [build]
   command = "npm run build"
@@ -9,3 +14,6 @@
 [build.environment]
   # Node.js LTS.
   NODE_VERSION = "24"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
