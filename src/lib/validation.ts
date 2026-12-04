@@ -24,6 +24,7 @@ export const MESSAGES = {
   sessionExpired: "Your session has expired. Please log in again.",
   serverUnreachable: "We couldn’t reach the server. Please check your connection and try again.",
   serverError: "Something went wrong on our side. Please try again in a moment.",
+  tooManyRequests: "You’re doing that too often. Please try again in a few minutes.",
 } as const;
 
 // Same regex as the @Pattern on CreateUserRequest.password.

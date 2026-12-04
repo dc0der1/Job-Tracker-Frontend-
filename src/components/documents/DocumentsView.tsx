@@ -15,6 +15,8 @@ import type { DocumentResponse, FolderResponse } from "@/lib/api";
 import {
   ACCEPTED_FILES,
   FOLDER_NAME_MAX,
+  MAX_FILES_PER_USER,
+  MAX_STORAGE_PER_USER,
   documentFileHref,
   formatFileSize,
   formatUploaded,
@@ -190,6 +192,35 @@ function DocumentRow({
         ]}
       />
     </li>
+  );
+}
+
+/** How much of the account's storage is used, e.g. "12.3 MB of 100 MB · 3 of 50 files". */
+function StorageUsage({ folders }: { folders: FolderResponse[] }) {
+  const documents = folders.flatMap((f) => f.documents);
+  const used = documents.reduce((sum, d) => sum + d.size, 0);
+  const share = Math.min(1, Math.max(used / MAX_STORAGE_PER_USER, documents.length / MAX_FILES_PER_USER));
+  const nearlyFull = share >= 0.9;
+  return (
+    <div className="mt-auto flex flex-col gap-1.5 px-2.5 pt-5">
+      <div
+        role="meter"
+        aria-label="Storage used"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(share * 100)}
+        className="h-1.5 overflow-hidden rounded-full bg-subtle"
+      >
+        <div
+          className={`h-full rounded-full ${nearlyFull ? "bg-danger" : "bg-accent"}`}
+          style={{ width: `${Math.max(share * 100, used > 0 ? 2 : 0)}%` }}
+        />
+      </div>
+      <p className="text-xs text-muted">
+        {formatFileSize(used)} of {MAX_STORAGE_PER_USER / (1024 * 1024)} MB · {documents.length} of {MAX_FILES_PER_USER}{" "}
+        files
+      </p>
+    </div>
   );
 }
 
@@ -486,6 +517,7 @@ export function DocumentsView({
               + New folder
             </button>
           )}
+          <StorageUsage folders={folders} />
         </nav>
 
         {/* ---- Files in the open folder ---- */}

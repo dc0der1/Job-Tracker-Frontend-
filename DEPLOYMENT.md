@@ -16,11 +16,14 @@ makes API calls, and each of those makes database calls.
 
 ## 1. Neon (database)
 
-1. Create a project, choosing a region (e.g. AWS Europe Central 1, Frankfurt).
-2. From **Connect**, take the **direct** connection string (host *without*
-   `-pooler`), and turn it into the API's variables:
-   - `DB_URL` = `jdbc:postgresql://HOST/DBNAME?sslmode=require`
-   - `DB_USER`, `DB_PASSWORD`
+1. This repo is linked to the Neon project (`.neon`, `neon.ts`); `neon deploy`
+   pulls the branch's variables into `.env.local`.
+2. The API needs only **`DATABASE_URL_UNPOOLED`** (the direct connection string,
+   exactly as Neon gives it: `postgresql://…?sslmode=require&channel_binding=require`).
+   The API turns it into its JDBC settings itself. Use the direct one, not the
+   pooled `DATABASE_URL`: Hibernate updates the schema at startup, which needs a
+   direct connection, and the API keeps its own small pool.
+   (`DB_URL` / `DB_USER` / `DB_PASSWORD` in JDBC form still work and take precedence.)
 
 Neon's free plan scales to zero after a few minutes idle; the first query after
 that waits briefly while it wakes up.
@@ -55,6 +58,31 @@ that waits briefly while it wakes up.
 For local development, make a second bucket (e.g. `trackr-documents-dev`) with
 its own token, and put those values in the API's local environment.
 
+### Turnstile (the "are you human" check on sign-up)
+
+In the Cloudflare dashboard → **Turnstile → Add widget**:
+
+- Widget name: `Trackr sign-up`
+- Hostnames: `YOUR-SITE.netlify.app` (and your own domain, if any). Add
+  `localhost` too if you want to try it locally.
+- Widget mode: **Managed**
+
+It shows a **site key** (public: the frontend's `NEXT_PUBLIC_TURNSTILE_SITE_KEY`)
+and a **secret key** (the API's `TURNSTILE_SECRET_KEY`). Without them, sign-up
+works with no check, which is how local development runs.
+
+### The shared secret between frontend and API
+
+Make one random value for `API_PROXY_SECRET`. Both Netlify and Cloud Run get
+the same one:
+
+```bash
+openssl rand -base64 32
+```
+
+With it set, the API only answers requests from the frontend, which passes on
+each visitor's address so the rate limits apply per visitor.
+
 ## 3. Google Cloud Run (API)
 
 Needs the `gcloud` CLI and Docker. Building the native image takes several
@@ -71,12 +99,15 @@ gcloud services enable run.googleapis.com artifactregistry.googleapis.com secret
 gcloud artifacts repositories create trackr --repository-format=docker --location=$REGION
 gcloud auth configure-docker $REGION-docker.pkg.dev
 
-# Secrets (paste each value, then Ctrl+D)
-gcloud secrets create trackr-db-password --data-file=-
-gcloud secrets create trackr-jwt-key --data-file=-      # openssl rand -base64 48
-gcloud secrets create trackr-r2-secret --data-file=-
+# Secrets. printf (not echo, not pasting + Enter) so no newline ends up in the
+# value: a trailing newline would make API_PROXY_SECRET never match.
+printf '%s' 'postgresql://...'      | gcloud secrets create trackr-database-url --data-file=-   # Neon, direct (unpooled)
+printf '%s' "$(openssl rand -base64 48)" | gcloud secrets create trackr-jwt-key --data-file=-
+printf '%s' 'R2 SECRET ACCESS KEY'  | gcloud secrets create trackr-r2-secret --data-file=-
+printf '%s' 'SAME AS ON NETLIFY'    | gcloud secrets create trackr-proxy-secret --data-file=-   # API_PROXY_SECRET
+printf '%s' 'TURNSTILE SECRET KEY'  | gcloud secrets create trackr-turnstile-secret --data-file=-
 PROJECT_NUMBER=$(gcloud projects describe $PROJECT --format='value(projectNumber)')
-for s in trackr-db-password trackr-jwt-key trackr-r2-secret; do
+for s in trackr-database-url trackr-jwt-key trackr-r2-secret trackr-proxy-secret trackr-turnstile-secret; do
   gcloud secrets add-iam-policy-binding $s \
     --member="serviceAccount:$PROJECT_NUMBER-compute@developer.gserviceaccount.com" \
     --role=roles/secretmanager.secretAccessor
@@ -90,14 +121,19 @@ gcloud run deploy trackr-api \
   --allow-unauthenticated \
   --min-instances=0 --max-instances=2 \
   --cpu=1 --memory=512Mi --concurrency=80 \
-  --set-env-vars="DB_URL=jdbc:postgresql://HOST/DBNAME?sslmode=require,DB_USER=...,GOOGLE_CLIENT_ID=...,R2_ENDPOINT=https://ACCOUNT_ID.r2.cloudflarestorage.com,R2_BUCKET=trackr-documents,R2_ACCESS_KEY_ID=...,CORS_ALLOWED_ORIGINS=https://YOUR-SITE.netlify.app" \
-  --set-secrets="DB_PASSWORD=trackr-db-password:latest,SECRET_KEY=trackr-jwt-key:latest,R2_SECRET_ACCESS_KEY=trackr-r2-secret:latest"
+  --set-env-vars="GOOGLE_CLIENT_ID=...,R2_ENDPOINT=https://ACCOUNT_ID.r2.cloudflarestorage.com,R2_BUCKET=trackr-documents,R2_ACCESS_KEY_ID=...,CORS_ALLOWED_ORIGINS=https://YOUR-SITE.netlify.app" \
+  --set-secrets="DATABASE_URL_UNPOOLED=trackr-database-url:latest,SECRET_KEY=trackr-jwt-key:latest,R2_SECRET_ACCESS_KEY=trackr-r2-secret:latest,API_PROXY_SECRET=trackr-proxy-secret:latest,TURNSTILE_SECRET_KEY=trackr-turnstile-secret:latest"
 ```
 
-- `--allow-unauthenticated` makes the URL public. Every endpoint except
-  register, login and Google sign-in still requires a login token.
+- `--allow-unauthenticated` makes the URL reachable, but with
+  `API_PROXY_SECRET` set it refuses (403) anything not sent by the frontend.
 - `--max-instances=2` caps what a traffic spike (or abuse) can cost. Also set a
-  **budget alert** in Billing, since Cloud Run requires a billing account.
+  **budget alert** (Billing → Budgets & alerts, e.g. at 1 USD), since Cloud Run
+  requires a billing account.
+- Built-in limits against abuse: sign-ups 5 per hour per visitor, logins 20 per
+  15 minutes, 600 requests a minute per visitor; per account 50 files, 100 MB
+  and 30 folders. The rate limits are counted per instance, so with two
+  instances someone can get up to twice as far.
 - The service URL it prints (`https://trackr-api-….run.app`) is the frontend's
   `API_URL`.
 - To release a new version: build and push with a new tag (`v2`), then run
@@ -105,7 +141,7 @@ gcloud run deploy trackr-api \
   environment variables are kept).
 
 Check it: `curl https://trackr-api-….run.app/api/folder` should answer **403**
-(the API is up and asking for a login).
+(the API is up, and refusing callers other than the frontend).
 
 ## 4. Netlify (frontend)
 
@@ -119,6 +155,11 @@ Check it: `curl https://trackr-api-….run.app/api/folder` should answer **403**
    | `GOOGLE_CLIENT_ID` | as in `.env.local` |
    | `GOOGLE_CLIENT_SECRET` | as in `.env.local` (mark as secret) |
    | `APP_URL` | `https://YOUR-SITE.netlify.app` (or your own domain) |
+   | `API_PROXY_SECRET` | the same value as on Cloud Run (mark as secret) |
+   | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | the Turnstile site key |
+
+   `NEXT_PUBLIC_…` values are built into the page, so set it before the first
+   deploy (or redeploy after changing it).
 
 3. Deploy. If you change the site's address later, update `APP_URL`,
    `CORS_ALLOWED_ORIGINS` on Cloud Run, the R2 CORS policy and the Google
@@ -137,7 +178,8 @@ Keep the `localhost:3000` entries for development.
 
 ## After deploying, check
 
-- Sign up, sign in with Google, create a board and a job.
+- Sign up (the human check appears under the password), sign in with Google,
+  create a board and a job.
 - Documents: upload a PDF over 6 MB (it goes straight to R2, so Netlify's
   function size limit doesn't apply), open it, download a DOCX, delete a folder.
 - The first request after ~15 idle minutes is slower: Cloud Run starts an

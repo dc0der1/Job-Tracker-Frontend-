@@ -1,4 +1,5 @@
 import "server-only";
+import { headers as requestHeaders } from "next/headers";
 import type { DocumentType } from "./documents";
 import type { ContactType } from "./jobs";
 
@@ -9,6 +10,28 @@ import type { ContactType } from "./jobs";
  */
 
 const API_URL = (process.env.API_URL ?? "http://localhost:8080").replace(/\/$/, "");
+
+/**
+ * Shared with the backend (API_PROXY_SECRET on both). With it set, the backend
+ * refuses calls that don't come from this server, so nobody can skip the
+ * frontend and, for example, claim any visitor address they like.
+ */
+const PROXY_SECRET = process.env.API_PROXY_SECRET;
+
+/**
+ * The visitor's address, so the backend's rate limits apply per visitor rather
+ * than to this server as a whole. Netlify sets x-nf-client-connection-ip;
+ * x-forwarded-for covers other hosts and local development.
+ */
+async function visitorIp(): Promise<string | undefined> {
+  const h = await requestHeaders();
+  return (
+    h.get("x-nf-client-connection-ip") ??
+    h.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    h.get("x-real-ip") ??
+    undefined
+  );
+}
 
 export type ApiResult<T> =
   | { ok: true; status: number; data: T }
@@ -28,6 +51,9 @@ export async function apiRequest<T>(
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (PROXY_SECRET) headers["X-Proxy-Secret"] = PROXY_SECRET;
+  const ip = await visitorIp();
+  if (ip) headers["X-Client-IP"] = ip;
 
   let response: Response;
   try {

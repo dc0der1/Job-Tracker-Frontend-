@@ -23,8 +23,11 @@ export type AuthFormState<T> = {
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "");
 
-function genericFailure(result: { status: number }) {
-  return result.status === 0 ? MESSAGES.serverUnreachable : MESSAGES.serverError;
+function genericFailure(result: { status: number; body?: Record<string, string> | null }) {
+  if (result.status === 0) return MESSAGES.serverUnreachable;
+  // Rate limited: { "Too many requests": "… try again in 12 minutes." }
+  if (result.status === 429) return result.body?.["Too many requests"] ?? MESSAGES.tooManyRequests;
+  return MESSAGES.serverError;
 }
 
 /** Logs in against the backend and stores the JWT. Returns the token, or an error message on failure. */
@@ -69,12 +72,16 @@ export async function register(
   const errors = validateRegister(fields);
   if (hasErrors(errors)) return { errors };
 
-  const result = await postJson<UserResponse>("/api/user/register", fields);
+  // The Turnstile widget adds this hidden field (absent when it isn't configured).
+  const turnstileToken = text(formData, "turnstileToken") || undefined;
+  const result = await postJson<UserResponse>("/api/user/register", { ...fields, turnstileToken });
 
   if (!result.ok) {
     if (result.status === 400 && result.body) {
       // Duplicate email: { "Already exists": "This email is already taken!" }
       if (result.body["Already exists"]) return { errors: { email: result.body["Already exists"] } };
+      // Human check missing or failed: { "captcha": "..." }
+      if (result.body.captcha) return { formError: result.body.captcha };
       // Bean validation: { "username": "...", "email": "...", "password": "..." }
       const { username, email, password } = result.body;
       if (username || email || password) return { errors: { username, email, password } };

@@ -6,6 +6,7 @@ import { login, register, type AuthFormState } from "@/actions/auth";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { GoogleButton, GoogleSignInError } from "./GoogleSignIn";
+import { Turnstile } from "./Turnstile";
 import {
   hasErrors,
   validateLogin,
@@ -177,6 +178,8 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             Use upper & lowercase letters, a number and a symbol (#?!@$%^&*-).
           </p>
         )}
+        {/* Each answer from the server spends the token, so a new one is fetched. */}
+        {mode === "signup" && <Turnstile resetKey={state} />}
         <Button type="submit" size="block" disabled={pending} aria-busy={pending}>
           {pending ? text.pending : text.submit}
         </Button>
