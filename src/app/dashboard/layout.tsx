@@ -1,8 +1,11 @@
+import { Suspense } from "react";
 import { logout } from "@/actions/auth";
+import { FreePlanNotice } from "@/components/plan/FreePlanNotice";
 import { Button } from "@/components/ui/Button";
 import { DashboardNav } from "@/components/ui/DashboardNav";
 import { Logo } from "@/components/ui/Logo";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { getAccount } from "@/lib/account";
 
 // Visitors without a session are redirected to /login by src/proxy.ts before
 // anything under /dashboard renders. The pages load their data per request
@@ -26,7 +29,19 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
         </div>
       </header>
 
-      <main className="flex flex-1 flex-col px-6 py-8 md:px-10">{children}</main>
+      <main className="flex flex-1 flex-col px-6 py-8 md:px-10">
+        <Suspense fallback={null}>
+          <PlanNotice />
+        </Suspense>
+        {children}
+      </main>
     </div>
   );
+}
+
+/** After Premium ends: what's locked, and the choice of what to keep. */
+async function PlanNotice() {
+  const result = await getAccount();
+  if (!result.ok || !result.account.canChoose) return null;
+  return <FreePlanNotice account={result.account} />;
 }

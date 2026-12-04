@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DocumentsView } from "@/components/documents/DocumentsView";
 import { LoadError } from "@/components/ui/LoadError";
+import { getAccount } from "@/lib/account";
 import { getFolders } from "@/lib/folders";
 
 export const metadata: Metadata = { title: "Documents – Trackr" };
@@ -16,9 +17,19 @@ export default function DocumentsPage({ searchParams }: PageProps<"/dashboard/do
 }
 
 async function Documents({ searchParams }: Pick<PageProps<"/dashboard/documents">, "searchParams">) {
-  const [{ folder }, result] = await Promise.all([searchParams, getFolders()]);
+  const [{ folder }, result, account] = await Promise.all([searchParams, getFolders(), getAccount()]);
   if (!result.ok) return <LoadError message={result.error} retryHref="/dashboard/documents" />;
-  return <DocumentsView folders={result.folders} initialFolderId={typeof folder === "string" ? folder : undefined} />;
+  // Without the plan the page still works; only the usage meter is left out.
+  const limits = account.ok
+    ? { plan: account.account.plan, maxFiles: account.account.maxFiles, maxStorage: account.account.maxStorage }
+    : undefined;
+  return (
+    <DocumentsView
+      folders={result.folders}
+      initialFolderId={typeof folder === "string" ? folder : undefined}
+      limits={limits}
+    />
+  );
 }
 
 function DocumentsSkeleton() {

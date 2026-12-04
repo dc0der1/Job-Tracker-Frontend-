@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes } from "react";
 import {
   completeUpload,
@@ -12,11 +13,10 @@ import {
   type DocumentActionResult,
 } from "@/actions/documents";
 import type { DocumentResponse, FolderResponse } from "@/lib/api";
+import { formatStorageLimit, type PlanId } from "@/lib/plans";
 import {
   ACCEPTED_FILES,
   FOLDER_NAME_MAX,
-  MAX_FILES_PER_USER,
-  MAX_STORAGE_PER_USER,
   documentFileHref,
   formatFileSize,
   formatUploaded,
@@ -28,6 +28,7 @@ import { ActionMenu } from "@/components/ui/ActionMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FileTypeBadge } from "@/components/ui/FileTypeBadge";
 import { FolderIcon } from "@/components/ui/FolderIcon";
+import { LockIcon } from "@/components/ui/LockIcon";
 import { NameField } from "@/components/ui/NameField";
 import { MoveDocumentDialog } from "./MoveDocumentDialog";
 
@@ -113,6 +114,7 @@ function FolderItem({
       >
         <FolderIcon />
         <span className="truncate">{folder.name}</span>
+        {folder.locked && <LockIcon label="Locked" />}
       </button>
       {/* Always shown on the open folder; on the others when hovered or focused. */}
       <div
@@ -123,7 +125,7 @@ function FolderItem({
         <ActionMenu
           label={`${folder.name} folder options`}
           actions={[
-            { label: "Rename folder", onSelect: onRename },
+            ...(folder.locked ? [] : [{ label: "Rename folder", onSelect: onRename }]),
             { label: "Delete folder", onSelect: onDelete, danger: true },
           ]}
         />
@@ -149,6 +151,26 @@ function DocumentRow({
   onDragEnd: () => void;
 }) {
   const isPdf = document.type === "PDF";
+  if (document.locked) {
+    return (
+      <li className="flex items-center gap-3 rounded-xl border border-dashed border-border bg-bg px-3.25 py-2.75">
+        <FileTypeBadge type={document.type} />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-muted">
+            <span className="truncate">{document.fileName}</span>
+            <LockIcon label="Locked" />
+          </p>
+          <p className="truncate text-xs text-muted" suppressHydrationWarning>
+            Locked on the free plan · {formatFileSize(document.size)}
+          </p>
+        </div>
+        <ActionMenu
+          label={`${document.fileName} options`}
+          actions={[{ label: "Delete file", onSelect: onDelete, danger: true }]}
+        />
+      </li>
+    );
+  }
   return (
     // Drag a row onto a folder in the sidebar to move it there.
     <li
@@ -195,11 +217,15 @@ function DocumentRow({
   );
 }
 
-/** How much of the account's storage is used, e.g. "12.3 MB of 100 MB · 3 of 50 files". */
-function StorageUsage({ folders }: { folders: FolderResponse[] }) {
-  const documents = folders.flatMap((f) => f.documents);
+/** What the account's plan allows, from /api/account. */
+export type StorageLimits = { plan: PlanId; maxFiles: number; maxStorage: number };
+
+/** How much of the account's storage is used, e.g. "12.3 MB of 50 MB · 3 of 20 files". */
+function StorageUsage({ folders, limits }: { folders: FolderResponse[]; limits: StorageLimits }) {
+  // Locked files don't count toward the plan.
+  const documents = folders.flatMap((f) => f.documents).filter((d) => !d.locked);
   const used = documents.reduce((sum, d) => sum + d.size, 0);
-  const share = Math.min(1, Math.max(used / MAX_STORAGE_PER_USER, documents.length / MAX_FILES_PER_USER));
+  const share = Math.min(1, Math.max(used / limits.maxStorage, documents.length / limits.maxFiles));
   const nearlyFull = share >= 0.9;
   return (
     <div className="mt-auto flex flex-col gap-1.5 px-2.5 pt-5">
@@ -217,9 +243,13 @@ function StorageUsage({ folders }: { folders: FolderResponse[] }) {
         />
       </div>
       <p className="text-xs text-muted">
-        {formatFileSize(used)} of {MAX_STORAGE_PER_USER / (1024 * 1024)} MB · {documents.length} of {MAX_FILES_PER_USER}{" "}
-        files
+        {formatFileSize(used)} of {formatStorageLimit(limits.maxStorage)} · {documents.length} of {limits.maxFiles} files
       </p>
+      {limits.plan === "FREE" && (
+        <Link href="/dashboard/plan" className="text-xs font-semibold text-accent hover:underline">
+          Need more space?
+        </Link>
+      )}
     </div>
   );
 }
@@ -228,10 +258,13 @@ function StorageUsage({ folders }: { folders: FolderResponse[] }) {
 export function DocumentsView({
   folders: initialFolders,
   initialFolderId,
+  limits,
 }: {
   folders: FolderResponse[];
   /** From ?folder=, so a reload keeps the same folder open. */
   initialFolderId?: string;
+  /** The plan's storage limits; the usage meter is left out if they couldn't be loaded. */
+  limits?: StorageLimits;
 }) {
   const [folders, setFolders] = useState(initialFolders);
   const [selectedId, setSelectedId] = useState(initialFolderId);
@@ -266,6 +299,8 @@ export function DocumentsView({
   );
 
   const selected = folders.find((f) => f.folderId === selectedId) ?? folders[0] ?? null;
+  /** Files can only be moved into folders that aren't locked. */
+  const moveTargets = folders.filter((f) => !f.locked);
   const pending = uploads.filter((u) => !u.error && u.folderId === selected?.folderId);
   const failed = uploads.filter((u) => u.error && u.folderId === selected?.folderId);
 
@@ -319,7 +354,7 @@ export function DocumentsView({
 
   /** Uploads one file at a time into the open folder; each shows as "Uploading…" until it's saved. */
   async function uploadFiles(files: File[]) {
-    if (!selected || files.length === 0) return;
+    if (!selected || selected.locked || files.length === 0) return;
     const { folderId } = selected;
     const queued = files.map((file) => ({ file, key: `upload-${++uploadSeq.current}`, error: validateFile(file) }));
     setUploads((prev) => [
@@ -389,7 +424,10 @@ export function DocumentsView({
   /** Drop targets for files dragged from the list onto a folder. */
   function folderDropHandlers(folder: FolderResponse): DropHandlers {
     const accepts = (e: DragEvent) =>
-      draggingDoc !== null && draggingDoc.folderId !== folder.folderId && e.dataTransfer.types.includes(DOCUMENT_DRAG_TYPE);
+      draggingDoc !== null &&
+      !folder.locked &&
+      draggingDoc.folderId !== folder.folderId &&
+      e.dataTransfer.types.includes(DOCUMENT_DRAG_TYPE);
     return {
       onDragEnter: (e) => {
         if (accepts(e)) setDropTargetId(folder.folderId);
@@ -431,7 +469,7 @@ export function DocumentsView({
   const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
 
   function onDragOver(e: DragEvent<HTMLElement>) {
-    if (!selected || !hasFiles(e)) return;
+    if (!selected || selected.locked || !hasFiles(e)) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "copy";
     setDragOver(true);
@@ -442,7 +480,7 @@ export function DocumentsView({
   }
 
   function onDrop(e: DragEvent<HTMLElement>) {
-    if (!selected || !hasFiles(e)) return;
+    if (!selected || selected.locked || !hasFiles(e)) return;
     e.preventDefault();
     setDragOver(false);
     void uploadFiles(Array.from(e.dataTransfer.files));
@@ -517,7 +555,7 @@ export function DocumentsView({
               + New folder
             </button>
           )}
-          <StorageUsage folders={folders} />
+          {limits && <StorageUsage folders={folders} limits={limits} />}
         </nav>
 
         {/* ---- Files in the open folder ---- */}
@@ -532,16 +570,21 @@ export function DocumentsView({
             <>
               <div className="flex items-center justify-between gap-4">
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <h2 className="truncate text-base font-bold text-ink">{selected.name}</h2>
+                  <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+                    <span className="truncate">{selected.name}</span>
+                    {selected.locked && <LockIcon label="Locked" />}
+                  </h2>
                   <p className="text-xs text-muted">{plural(selected.documents.length, "file", "files")}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => fileInput.current?.click()}
-                  className="shrink-0 rounded-[10px] bg-ink px-3.5 py-2.25 text-[13px] font-semibold text-surface transition-colors hover:bg-ink/90"
-                >
-                  + Upload
-                </button>
+                {!selected.locked && (
+                  <button
+                    type="button"
+                    onClick={() => fileInput.current?.click()}
+                    className="shrink-0 rounded-[10px] bg-ink px-3.5 py-2.25 text-[13px] font-semibold text-surface transition-colors hover:bg-ink/90"
+                  >
+                    + Upload
+                  </button>
+                )}
                 <input
                   ref={fileInput}
                   type="file"
@@ -556,6 +599,28 @@ export function DocumentsView({
                   }}
                 />
               </div>
+
+              {selected.locked ? (
+                <div className="flex flex-col gap-1 rounded-xl bg-subtle px-3.5 py-3 text-[13px] text-ink">
+                  <p className="font-semibold">This folder is locked on the free plan.</p>
+                  <p className="text-muted">
+                    Its files are kept safe, but they can’t be opened, moved or added to. You can delete them, or{" "}
+                    <Link href="/dashboard/plan" className="font-semibold text-accent hover:underline">
+                      upgrade to Premium
+                    </Link>{" "}
+                    to use them again.
+                  </p>
+                </div>
+              ) : (
+                selected.documents.some((d) => d.locked) && (
+                  <p className="text-[13px] text-muted">
+                    Files marked with a lock are beyond the free plan and can only be deleted.{" "}
+                    <Link href="/dashboard/plan" className="font-semibold text-accent hover:underline">
+                      See plans
+                    </Link>
+                  </p>
+                )
+              )}
 
               {notice && (
                 <div
@@ -630,7 +695,11 @@ export function DocumentsView({
                       key={document.documentId}
                       document={document}
                       onDelete={() => setDialog({ kind: "delete-document", document })}
-                      onMove={folders.length > 1 ? () => setDialog({ kind: "move-document", document }) : undefined}
+                      onMove={
+                        moveTargets.some((f) => f.folderId !== document.folderId)
+                          ? () => setDialog({ kind: "move-document", document })
+                          : undefined
+                      }
                       dragging={draggingDoc?.documentId === document.documentId}
                       onDragStart={() => setDraggingDoc(document)}
                       onDragEnd={() => {
@@ -642,18 +711,20 @@ export function DocumentsView({
                 </ul>
               )}
 
+{!selected.locked && (
               <button
-                type="button"
-                onClick={() => fileInput.current?.click()}
-                className={`flex flex-col items-center gap-1 rounded-xl border-[1.5px] border-dashed px-4 py-5 text-center transition-colors ${
-                  dragOver ? "border-accent bg-accent-soft/60" : "border-border hover:border-muted/50 hover:bg-subtle/60"
-                } ${selected.documents.length === 0 && pending.length === 0 ? "flex-1 justify-center" : ""}`}
-              >
-                <span className="text-[13px] font-semibold text-ink">
-                  {dragOver ? "Drop to upload" : "Drop a CV or personal letter here"}
-                </span>
-                <span className="text-xs text-muted">PDF or DOCX, up to 10 MB · or click to choose</span>
-              </button>
+                  type="button"
+                  onClick={() => fileInput.current?.click()}
+                  className={`flex flex-col items-center gap-1 rounded-xl border-[1.5px] border-dashed px-4 py-5 text-center transition-colors ${
+                    dragOver ? "border-accent bg-accent-soft/60" : "border-border hover:border-muted/50 hover:bg-subtle/60"
+                  } ${selected.documents.length === 0 && pending.length === 0 ? "flex-1 justify-center" : ""}`}
+                >
+                  <span className="text-[13px] font-semibold text-ink">
+                    {dragOver ? "Drop to upload" : "Drop a CV or personal letter here"}
+                  </span>
+                  <span className="text-xs text-muted">PDF or DOCX, up to 10 MB · or click to choose</span>
+                </button>
+              )}
             </>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border-[1.5px] border-dashed border-border p-10 text-center">
@@ -692,7 +763,7 @@ export function DocumentsView({
       {dialog?.kind === "move-document" && (
         <MoveDocumentDialog
           document={dialog.document}
-          folders={folders}
+          folders={moveTargets}
           onMove={confirmMove}
           onClose={() => setDialog(null)}
         />

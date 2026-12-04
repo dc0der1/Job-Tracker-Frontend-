@@ -14,11 +14,6 @@ export const ACCEPTED_FILES =
 
 export const FOLDER_NAME_MAX = 50;
 
-/** Per-account limits (DocumentService.MAX_*_PER_USER). */
-export const MAX_FILES_PER_USER = 50;
-export const MAX_STORAGE_PER_USER = 100 * 1024 * 1024;
-export const MAX_FOLDERS_PER_USER = 30;
-
 export const DOCUMENT_MESSAGES = {
   folderNameBlank: "Folder name cannot be blank",
   folderNameLong: "Please make sure your folder name is at most 50 characters.",

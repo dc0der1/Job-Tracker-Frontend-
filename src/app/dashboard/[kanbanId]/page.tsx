@@ -24,7 +24,8 @@ async function Board({ kanbanId }: { kanbanId: string }) {
     return (
       <LoadError
         message={result.error}
-        retryHref={result.notFound ? undefined : `/dashboard/${kanbanId}`}
+        retryHref={result.notFound || result.locked ? undefined : `/dashboard/${kanbanId}`}
+        planLink={result.locked}
         backToBoards
       />
     );

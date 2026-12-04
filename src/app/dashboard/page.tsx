@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BoardsView } from "@/components/boards/BoardsView";
 import { LoadError } from "@/components/ui/LoadError";
+import { getAccount } from "@/lib/account";
 import { getBoards } from "@/lib/board";
 
 export const metadata: Metadata = { title: "My boards – Trackr" };
@@ -16,9 +17,9 @@ export default function BoardsPage() {
 }
 
 async function Boards() {
-  const result = await getBoards();
+  const [result, account] = await Promise.all([getBoards(), getAccount()]);
   if (!result.ok) return <LoadError message={result.error} retryHref="/dashboard" />;
-  return <BoardsView boards={result.boards} />;
+  return <BoardsView boards={result.boards} maxBoards={account.ok ? account.account.maxBoards : undefined} />;
 }
 
 function BoardsSkeleton() {

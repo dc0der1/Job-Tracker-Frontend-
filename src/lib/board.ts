@@ -6,7 +6,7 @@ import { getSessionToken } from "./session";
 export type BoardsResult = { ok: true; boards: KanbanResponse[] } | { ok: false; error: string };
 export type BoardResult =
   | { ok: true; board: KanbanResponse }
-  | { ok: false; error: string; notFound?: boolean };
+  | { ok: false; error: string; notFound?: boolean; locked?: boolean };
 
 /** The board every new account starts with (created at sign-up). */
 export const FIRST_BOARD = {
@@ -40,11 +40,13 @@ export async function getBoardById(kanbanId: string): Promise<BoardResult> {
   const result = await apiRequest<KanbanResponse>("GET", `/api/kanban/${encodeURIComponent(kanbanId)}`, { token });
   if (isAuthFailure(result)) redirect("/auth/signout");
   if (!result.ok && result.status === 404) return { ok: false, notFound: true, error: NOT_FOUND };
+  if (!result.ok && result.status === 423) return { ok: false, locked: true, error: result.body?.locked ?? LOCKED };
   if (!result.ok) return { ok: false, error: loadError(result.status, "this board") };
   return { ok: true, board: result.data };
 }
 
 const NOT_FOUND = "This board doesn’t exist, or it has been deleted.";
+const LOCKED = "This board is locked on the free plan.";
 
 function loadError(status: number, what: string) {
   return status === 0

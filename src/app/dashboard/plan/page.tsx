@@ -1,0 +1,266 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { lockedSummary } from "@/components/plan/lockedSummary";
+import { LockIcon } from "@/components/ui/LockIcon";
+import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
+import { getAccount } from "@/lib/account";
+import type { AccountResponse } from "@/lib/api";
+import { formatFileSize } from "@/lib/documents";
+import { PLANS, formatStorageLimit, type PlanId, type PlanLimits } from "@/lib/plans";
+
+export const metadata: Metadata = { title: "Plan – Trackr" };
+
+/** The user's plan, how much of it is used, and what Premium adds. */
+export default function PlanPage({ searchParams }: PageProps<"/dashboard/plan">) {
+  return (
+    <div className="flex flex-1 flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-[26px] font-bold tracking-[-0.4px] text-ink">Plan</h1>
+        <p className="text-sm text-muted">What your account includes, and how much of it you’re using.</p>
+      </div>
+      <Suspense fallback={<PlanSkeleton />}>
+        <Plan searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Plan({ searchParams }: Pick<PageProps<"/dashboard/plan">, "searchParams">) {
+  const [{ kept }, result] = await Promise.all([searchParams, getAccount()]);
+  if (!result.ok) return <LoadError message={result.error} retryHref="/dashboard/plan" />;
+  const account = result.account;
+  return (
+    <>
+      {kept === "chosen" && (
+        <p role="status" className="rounded-xl bg-followed px-4 py-3 text-sm font-medium text-ink">
+          Saved. The boards, folders and files you chose are ready to use.
+        </p>
+      )}
+      <CurrentPlan account={account} />
+      {hasLocked(account) && <Locked account={account} />}
+      <section aria-labelledby="compare" className="flex flex-col gap-4">
+        <h2 id="compare" className="text-lg font-bold text-ink">
+          Compare plans
+        </h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <PlanCard id="FREE" current={account.plan === "FREE"} />
+          <PlanCard id="PREMIUM" current={account.plan === "PREMIUM"} />
+        </div>
+      </section>
+    </>
+  );
+}
+
+const hasLocked = (account: AccountResponse) => account.lockedBoards + account.lockedFolders + account.lockedFiles > 0;
+
+/**
+ * Who to ask for a copy of locked files. Set SUPPORT_EMAIL on the server;
+ * without it the note points to the account's own options only.
+ */
+const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL;
+
+/** What's locked because it's beyond the free plan, and what can still be done with it. */
+function Locked({ account }: { account: AccountResponse }) {
+  return (
+    <section
+      aria-labelledby="locked"
+      className="flex flex-col gap-3 rounded-[20px] border border-dashed border-border bg-surface p-6"
+    >
+      <h2 id="locked" className="flex items-center gap-2 text-lg font-bold text-ink">
+        <LockIcon className="text-ink" />
+        Locked on the free plan
+      </h2>
+      <p className="text-sm leading-relaxed text-muted">
+        {lockedSummary(account)} {account.lockedBoards + account.lockedFolders + account.lockedFiles === 1 ? "is" : "are"}{" "}
+        locked because they’re beyond the free plan. Nothing has been deleted: upgrade to Premium to use them again, or
+        delete what you no longer need.
+      </p>
+      <ul className="flex flex-col gap-1.5 text-sm text-muted">
+        {account.canChoose && (
+          <li>
+            <Link href="/dashboard/plan/choose" className="font-semibold text-accent hover:underline">
+              Choose what to keep
+            </Link>{" "}
+            instead of your oldest items. You can do this once.
+          </li>
+        )}
+        <li>
+          Need a copy of your locked files?{" "}
+          {SUPPORT_EMAIL ? (
+            <>
+              Email{" "}
+              <a href={`mailto:${SUPPORT_EMAIL}?subject=Copy%20of%20my%20locked%20files`} className="font-semibold text-accent hover:underline">
+                {SUPPORT_EMAIL}
+              </a>{" "}
+              from your account’s address and we’ll send them to you.
+            </>
+          ) : (
+            "Contact us and we’ll send them to you."
+          )}
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+function CurrentPlan({ account }: { account: AccountResponse }) {
+  const premium = account.plan === "PREMIUM";
+  return (
+    <section
+      aria-labelledby="current-plan"
+      className="flex flex-col gap-5 rounded-[20px] border border-border bg-surface p-6"
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 id="current-plan" className="text-lg font-bold text-ink">
+          You’re on {PLANS[account.plan].name}
+        </h2>
+        {premium && account.premiumUntil && (
+          <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-ink">
+            Until {dateFormat.format(new Date(account.premiumUntil))}
+          </span>
+        )}
+      </div>
+      <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <Usage label="Boards" used={account.boards} max={account.maxBoards} />
+        <Usage label="Folders" used={account.folders} max={account.maxFolders} />
+        <Usage label="Files" used={account.files} max={account.maxFiles} />
+        <Usage
+          label="Storage"
+          used={account.storage}
+          max={account.maxStorage}
+          format={(used, max) => `${formatFileSize(used)} of ${formatStorageLimit(max)}`}
+        />
+      </dl>
+    </section>
+  );
+}
+
+function Usage({
+  label,
+  used,
+  max,
+  format = (u, m) => `${u} of ${m}`,
+}: {
+  label: string;
+  used: number;
+  max: number;
+  format?: (used: number, max: number) => string;
+}) {
+  const share = Math.min(1, max > 0 ? used / max : 1);
+  const full = share >= 1;
+  return (
+    <div className="flex flex-col gap-2">
+      <dt className="text-[13px] font-semibold text-muted">{label}</dt>
+      <dd className="flex flex-col gap-2">
+        <span className="text-sm font-semibold text-ink">{format(used, max)}</span>
+        <div
+          role="meter"
+          aria-label={`${label} used`}
+          aria-valuemin={0}
+          aria-valuemax={max}
+          aria-valuenow={Math.min(used, max)}
+          className="h-1.5 overflow-hidden rounded-full bg-subtle"
+        >
+          <div
+            className={`h-full rounded-full ${full || share >= 0.9 ? "bg-danger" : "bg-accent"}`}
+            style={{ width: `${Math.max(share * 100, used > 0 ? 2 : 0)}%` }}
+          />
+        </div>
+      </dd>
+    </div>
+  );
+}
+
+function limitsList(limits: PlanLimits) {
+  return [
+    `${limits.maxBoards} boards`,
+    `${limits.maxFolders} document folders`,
+    `${limits.maxFiles} files`,
+    `${formatStorageLimit(limits.maxStorage)} of storage for CVs and letters`,
+  ];
+}
+
+/** Planned for Premium, so the page says what's coming without promising a date. */
+const PLANNED = [
+  "Follow-up and deadline reminders by email",
+  "Monthly application report for Arbetsförmedlingen",
+  "Insights: response rate and which sources lead to interviews",
+];
+
+function PlanCard({ id, current }: { id: PlanId; current: boolean }) {
+  const plan = PLANS[id];
+  const premium = id === "PREMIUM";
+  return (
+    <article
+      aria-labelledby={`plan-${id}`}
+      className={`flex flex-col gap-5 rounded-[20px] border bg-surface p-6 ${
+        premium ? "border-accent ring-1 ring-accent" : "border-border"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h3 id={`plan-${id}`} className="text-lg font-bold text-ink">
+          {plan.name}
+        </h3>
+        {current && (
+          <span className="rounded-full bg-subtle px-2.5 py-1 text-xs font-semibold text-ink">Your plan</span>
+        )}
+      </div>
+
+      <ul className="flex flex-col gap-2.5 text-sm text-ink">
+        {limitsList(plan.limits).map((item) => (
+          <li key={item} className="flex gap-2.5">
+            <Check />
+            {item}
+          </li>
+        ))}
+      </ul>
+
+      {premium && (
+        <div className="flex flex-col gap-2.5">
+          <p className="text-[11px] font-bold tracking-[0.88px] text-muted">COMING TO PREMIUM</p>
+          <ul className="flex flex-col gap-2 text-sm text-muted">
+            {PLANNED.map((item) => (
+              <li key={item} className="flex gap-2.5">
+                <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-muted/60" />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {premium && !current && (
+        <div className="mt-auto flex flex-col gap-2 pt-1">
+          <Button size="block" disabled>
+            Coming soon
+          </Button>
+          <p className="text-center text-xs text-muted">Premium isn’t available to buy yet.</p>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function Check() {
+  return (
+    <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-accent">
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  );
+}
+
+function PlanSkeleton() {
+  return (
+    <div aria-busy aria-label="Loading your plan" className="flex flex-col gap-6">
+      <div className="h-40 animate-pulse rounded-[20px] bg-subtle" />
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="h-64 animate-pulse rounded-[20px] bg-subtle" />
+        <div className="h-64 animate-pulse rounded-[20px] bg-subtle" />
+      </div>
+    </div>
+  );
+}

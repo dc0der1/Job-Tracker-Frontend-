@@ -7,6 +7,7 @@ import { Suspense } from "react";
 const LINKS = [
   { href: "/dashboard", label: "Boards" },
   { href: "/dashboard/documents", label: "Documents" },
+  { href: "/dashboard/plan", label: "Plan" },
 ] as const;
 
 type Section = (typeof LINKS)[number]["href"];
@@ -35,11 +36,13 @@ function NavLinks({ active }: { active: Section | null }) {
 
 function ActiveNavLinks() {
   const pathname = usePathname();
-  return <NavLinks active={pathname.startsWith("/dashboard/documents") ? "/dashboard/documents" : "/dashboard"} />;
+  const active =
+    LINKS.find(({ href }) => href !== "/dashboard" && pathname.startsWith(href))?.href ?? "/dashboard";
+  return <NavLinks active={active} />;
 }
 
 /**
- * Boards / Documents tabs in the dashboard header. On a board's page the path
+ * Boards / Documents / Plan tabs in the dashboard header. On a board's page the path
  * is only known at request time, so (with Cache Components) reading it needs
  * <Suspense>; until then the same links show without a highlighted tab.
  */

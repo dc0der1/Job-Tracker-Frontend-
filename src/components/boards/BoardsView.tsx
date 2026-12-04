@@ -10,6 +10,7 @@ import type { BoardFields } from "@/lib/validation";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { LockIcon } from "@/components/ui/LockIcon";
 import { chipClassForPosition } from "@/components/board/KanbanColumn";
 import { BoardFormDialog, type BoardSubmitResult } from "./BoardFormDialog";
 
@@ -19,7 +20,10 @@ type DialogState =
   | { kind: "delete"; board: KanbanResponse }
   | null;
 
-const jobCount = (board: KanbanResponse) => board.columns.reduce((sum, c) => sum + (c.jobs?.length ?? 0), 0);
+/** Locked boards come without their jobs, so use the columns' counts for them. */
+const columnJobs = (board: KanbanResponse, column: KanbanResponse["columns"][number]) =>
+  board.locked ? column.count : (column.jobs?.length ?? 0);
+const jobCount = (board: KanbanResponse) => board.columns.reduce((sum, c) => sum + columnJobs(board, c), 0);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** How many column chips a card shows before "+N more". */
@@ -30,17 +34,33 @@ function BoardCard({ board, onEdit, onDelete }: { board: KanbanResponse; onEdit:
   const jobs = jobCount(board);
 
   return (
-    <article className="group relative flex min-h-48 w-full flex-col gap-4 rounded-[18px] border border-border bg-surface p-5 transition-[border-color,box-shadow] hover:border-muted/40 hover:shadow-[0px_12px_28px_-12px_rgba(23,23,28,0.18)] has-focus-visible:ring-2 has-focus-visible:ring-accent">
+    <article
+      className={`group relative flex min-h-48 w-full flex-col gap-4 rounded-[18px] border p-5 transition-[border-color,box-shadow] ${
+        board.locked
+          ? "border-dashed border-border bg-bg"
+          : "border-border bg-surface hover:border-muted/40 hover:shadow-[0px_12px_28px_-12px_rgba(23,23,28,0.18)] has-focus-visible:ring-2 has-focus-visible:ring-accent"
+      }`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-[17px] font-bold tracking-[-0.2px] wrap-break-word text-ink">
-            {/* The link's ::after covers the card, so clicking anywhere opens the board. */}
-            <Link
-              href={`/dashboard/${board.kanbanId}`}
-              className="after:absolute after:inset-0 after:rounded-[18px] focus-visible:outline-none"
-            >
-              {board.title}
-            </Link>
+          {board.locked && (
+            <span className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.88px] text-muted">
+              <LockIcon />
+              LOCKED
+            </span>
+          )}
+          <h2 className={`text-[17px] font-bold tracking-[-0.2px] wrap-break-word ${board.locked ? "text-muted" : "text-ink"}`}>
+            {board.locked ? (
+              board.title
+            ) : (
+              // The link's ::after covers the card, so clicking anywhere opens the board.
+              <Link
+                href={`/dashboard/${board.kanbanId}`}
+                className="after:absolute after:inset-0 after:rounded-[18px] focus-visible:outline-none"
+              >
+                {board.title}
+              </Link>
+            )}
           </h2>
           {board.description ? (
             <p className="line-clamp-2 text-[13px] leading-relaxed text-muted">{board.description}</p>
@@ -53,7 +73,7 @@ function BoardCard({ board, onEdit, onDelete }: { board: KanbanResponse; onEdit:
           label={`${board.title} board options`}
           className="relative z-10"
           actions={[
-            { label: "Edit board", onSelect: onEdit },
+            ...(board.locked ? [] : [{ label: "Edit board", onSelect: onEdit }]),
             { label: "Delete board", onSelect: onDelete, danger: true },
           ]}
         />
@@ -66,7 +86,7 @@ function BoardCard({ board, onEdit, onDelete }: { board: KanbanResponse; onEdit:
               key={column.columnId}
               className={`rounded-md px-2 py-0.75 text-xs font-semibold text-ink ${chipClassForPosition(column.position)}`}
             >
-              {column.name} <span className="font-medium text-muted">{column.jobs?.length ?? 0}</span>
+              {column.name} <span className="font-medium text-muted">{columnJobs(board, column)}</span>
             </li>
           ))}
           {columns.length > PREVIEW_COLUMNS && (
@@ -85,7 +105,14 @@ function BoardCard({ board, onEdit, onDelete }: { board: KanbanResponse; onEdit:
 }
 
 /** The signed-in user's boards: open one, or create, edit and delete boards. */
-export function BoardsView({ boards: initialBoards }: { boards: KanbanResponse[] }) {
+export function BoardsView({
+  boards: initialBoards,
+  maxBoards,
+}: {
+  boards: KanbanResponse[];
+  /** The plan's board limit; left out if the plan couldn't be loaded. */
+  maxBoards?: number;
+}) {
   const router = useRouter();
   const [boards, setBoards] = useState(initialBoards);
   const [dialog, setDialog] = useState<DialogState>(null);
@@ -130,6 +157,18 @@ export function BoardsView({ boards: initialBoards }: { boards: KanbanResponse[]
     return null;
   }
 
+  const usable = boards.filter((b) => !b.locked);
+  const locked = boards.filter((b) => b.locked);
+  const card = (board: KanbanResponse) => (
+    <li key={board.kanbanId} className="flex">
+      <BoardCard
+        board={board}
+        onEdit={() => setDialog({ kind: "edit", board })}
+        onDelete={() => setDialog({ kind: "delete", board })}
+      />
+    </li>
+  );
+
   return (
     <div className="flex flex-1 flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -138,7 +177,18 @@ export function BoardsView({ boards: initialBoards }: { boards: KanbanResponse[]
           <p className="text-sm text-muted">
             {boards.length === 0
               ? "Create a board for each job search, like summer internships or graduate programs."
-              : plural(boards.length, "board", "boards")}
+              : maxBoards === undefined
+                ? plural(usable.length, "board", "boards")
+                : `${usable.length} of ${maxBoards} boards`}
+            {locked.length > 0 && ` · ${locked.length} locked`}
+            {maxBoards !== undefined && usable.length >= maxBoards && (
+              <>
+                {" · "}
+                <Link href="/dashboard/plan" className="font-semibold text-accent hover:underline">
+                  Need more?
+                </Link>
+              </>
+            )}
           </p>
         </div>
         <Button size="sm" onClick={() => setDialog({ kind: "create" })}>
@@ -158,15 +208,7 @@ export function BoardsView({ boards: initialBoards }: { boards: KanbanResponse[]
         </div>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {boards.map((board) => (
-            <li key={board.kanbanId} className="flex">
-              <BoardCard
-                board={board}
-                onEdit={() => setDialog({ kind: "edit", board })}
-                onDelete={() => setDialog({ kind: "delete", board })}
-              />
-            </li>
-          ))}
+          {usable.map(card)}
           <li className="flex">
             <button
               type="button"
@@ -180,6 +222,25 @@ export function BoardsView({ boards: initialBoards }: { boards: KanbanResponse[]
             </button>
           </li>
         </ul>
+      )}
+
+      {locked.length > 0 && (
+        <section aria-labelledby="locked-boards" className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 id="locked-boards" className="flex items-center gap-2 text-base font-bold text-ink">
+              <LockIcon className="text-ink" />
+              Locked on the free plan
+            </h2>
+            <p className="text-sm text-muted">
+              These boards are kept safe but can’t be opened or changed. You can delete them, or{" "}
+              <Link href="/dashboard/plan" className="font-semibold text-accent hover:underline">
+                upgrade to Premium
+              </Link>{" "}
+              to use them again.
+            </p>
+          </div>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{locked.map(card)}</ul>
+        </section>
       )}
 
       {(dialog?.kind === "create" || dialog?.kind === "edit") && (

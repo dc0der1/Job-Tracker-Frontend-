@@ -1,6 +1,7 @@
 import "server-only";
 import { headers as requestHeaders } from "next/headers";
 import type { DocumentType } from "./documents";
+import type { PlanId } from "./plans";
 import type { ContactType } from "./jobs";
 
 /**
@@ -122,6 +123,8 @@ export type KanbanResponse = {
   kanbanId: string;
   title: string;
   description: string | null;
+  /** Beyond the free plan's limits: can only be deleted. Its columns come without jobs. */
+  locked: boolean;
   columns: ColumnResponse[];
 };
 
@@ -134,11 +137,41 @@ export type DocumentResponse = {
   size: number;
   /** ISO timestamp. */
   uploadedAt: string;
+  /** Beyond the free plan's limits: can only be deleted. */
+  locked: boolean;
 };
 export type FolderResponse = {
   folderId: string;
   name: string;
   createdAt: string;
+  /** Beyond the free plan's limits: can only be deleted. */
+  locked: boolean;
   /** Newest first. */
   documents: DocumentResponse[];
+};
+
+export type AccountResponse = {
+  username: string;
+  email: string;
+  plan: PlanId;
+  /** ISO timestamp; null on the free plan. */
+  premiumUntil: string | null;
+  /** ISO timestamp; when Premium ended, if the account had it. */
+  premiumEndedAt: string | null;
+  /** Usable boards; locked ones are counted in lockedBoards. */
+  boards: number;
+  maxBoards: number;
+  folders: number;
+  maxFolders: number;
+  files: number;
+  maxFiles: number;
+  /** Bytes used. */
+  storage: number;
+  /** Bytes allowed. */
+  maxStorage: number;
+  lockedBoards: number;
+  lockedFolders: number;
+  lockedFiles: number;
+  /** The one-time choice of what to keep on the free plan is still open. */
+  canChoose: boolean;
 };

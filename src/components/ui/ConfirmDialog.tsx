@@ -10,10 +10,22 @@ type ConfirmDialogProps = {
   /** Resolves to an error message to show, or null when done. */
   onConfirm: () => Promise<string | null>;
   onClose: () => void;
+  /** "danger" (the default) for deleting; "primary" for other one-way choices. */
+  tone?: "danger" | "primary";
+  /** Shown on the confirm button while waiting. */
+  pendingLabel?: string;
 };
 
 /** "Are you sure?" for destructive actions. The safe choice gets focus first. */
-export function ConfirmDialog({ title, children, confirmLabel, onConfirm, onClose }: ConfirmDialogProps) {
+export function ConfirmDialog({
+  title,
+  children,
+  confirmLabel,
+  onConfirm,
+  onClose,
+  tone = "danger",
+  pendingLabel = "Deleting…",
+}: ConfirmDialogProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const titleId = useId();
@@ -52,9 +64,11 @@ export function ConfirmDialog({ title, children, confirmLabel, onConfirm, onClos
             type="button"
             onClick={confirm}
             disabled={pending}
-            className="rounded-[10px] bg-danger px-4 py-2.5 text-sm font-semibold text-surface hover:bg-danger/90 disabled:opacity-60"
+            className={`rounded-[10px] px-4 py-2.5 text-sm font-semibold text-surface disabled:opacity-60 ${
+              tone === "danger" ? "bg-danger hover:bg-danger/90" : "bg-ink hover:bg-ink/90"
+            }`}
           >
-            {pending ? "Deleting…" : confirmLabel}
+            {pending ? pendingLabel : confirmLabel}
           </button>
         </div>
       </div>

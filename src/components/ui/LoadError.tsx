@@ -5,11 +5,14 @@ export function LoadError({
   message,
   retryHref,
   backToBoards = false,
+  planLink = false,
 }: {
   message: string;
   /** A full reload of this URL, so the data is fetched again. */
   retryHref?: string;
   backToBoards?: boolean;
+  /** For something locked by the free plan. */
+  planLink?: boolean;
 }) {
   return (
     <div
@@ -22,6 +25,11 @@ export function LoadError({
           <a href={retryHref} className="text-sm font-semibold text-accent hover:underline">
             Try again
           </a>
+        )}
+        {planLink && (
+          <Link href="/dashboard/plan" className="text-sm font-semibold text-accent hover:underline">
+            See plans
+          </Link>
         )}
         {backToBoards && (
           <Link href="/dashboard" className="text-sm font-semibold text-accent hover:underline">
