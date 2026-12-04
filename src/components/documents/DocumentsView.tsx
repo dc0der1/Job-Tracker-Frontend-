@@ -6,7 +6,9 @@ import {
   completeUpload,
   createFolder,
   deleteDocument,
+  deleteDocuments,
   deleteFolder,
+  deleteFolders,
   moveDocument,
   renameFolder,
   startUpload,
@@ -29,6 +31,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FileTypeBadge } from "@/components/ui/FileTypeBadge";
 import { FolderIcon } from "@/components/ui/FolderIcon";
 import { LockIcon } from "@/components/ui/LockIcon";
+import { ListActionButton, SelectionBar } from "@/components/ui/SelectionBar";
 import { NameField } from "@/components/ui/NameField";
 import { MoveDocumentDialog } from "./MoveDocumentDialog";
 
@@ -36,7 +39,50 @@ type DialogState =
   | { kind: "delete-folder"; folder: FolderResponse }
   | { kind: "delete-document"; document: DocumentResponse }
   | { kind: "move-document"; document: DocumentResponse }
+  | { kind: "delete-folders"; folders: FolderResponse[]; all: boolean }
+  | { kind: "delete-documents"; documents: DocumentResponse[]; folderName: string; all: boolean }
   | null;
+
+/** A row with a checkbox, for choosing folders or files to delete. */
+function SelectableRow({
+  checked,
+  onToggle,
+  icon,
+  label,
+  detail,
+  compact = false,
+}: {
+  checked: boolean;
+  onToggle: () => void;
+  icon: React.ReactNode;
+  label: string;
+  detail?: string;
+  compact?: boolean;
+}) {
+  return (
+    <li>
+      <label
+        className={`flex cursor-pointer items-center gap-2.5 transition-colors ${
+          compact
+            ? `rounded-lg py-2.25 pr-2 pl-2.5 text-[13px] font-medium ${checked ? "bg-surface text-ink" : "text-muted hover:bg-subtle hover:text-ink"}`
+            : `rounded-xl border px-3.25 py-2.75 ${checked ? "border-accent bg-accent-soft/40" : "border-border bg-surface hover:border-muted/40"}`
+        }`}
+      >
+        <input type="checkbox" checked={checked} onChange={onToggle} className="size-4 shrink-0 accent-accent" />
+        {icon}
+        <span className={`min-w-0 flex-1 truncate ${compact ? "" : "text-sm font-semibold text-ink"}`}>{label}</span>
+        {detail && <span className="shrink-0 text-xs text-muted">{detail}</span>}
+      </label>
+    </li>
+  );
+}
+
+const toggled = (set: Set<string>, id: string) => {
+  const next = new Set(set);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
+};
 
 /** Feedback after moving a file: where it went (with a way there), or why it couldn't. */
 type Notice = { kind: "moved"; text: string; folderId: string } | { kind: "error"; text: string } | null;
@@ -277,6 +323,9 @@ export function DocumentsView({
   const [dialog, setDialog] = useState<DialogState>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [notice, setNotice] = useState<Notice>(null);
+  /** Chosen folders / files while choosing several to delete; null when not choosing. */
+  const [selectedFolders, setSelectedFolders] = useState<Set<string> | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<Set<string> | null>(null);
   /** The file being dragged towards a folder, and the folder it's over. */
   const [draggingDoc, setDraggingDoc] = useState<DocumentResponse | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
@@ -298,6 +347,8 @@ export function DocumentsView({
       setDialog(null);
       setCreating(false);
       setRenamingId(null);
+      setSelectedFolders(null);
+      setSelectedFiles(null);
     },
     [],
   );
@@ -312,6 +363,7 @@ export function DocumentsView({
     setSelectedId(folderId);
     setRenamingId(null);
     setNotice(null);
+    setSelectedFiles(null);
     // Keep the open folder in the URL (Next.js keeps its router in sync with this).
     window.history.replaceState(null, "", `?folder=${folderId}`);
   }
@@ -349,6 +401,34 @@ export function DocumentsView({
     if (!result.ok) return result.error;
     setFolders((prev) => prev.filter((f) => f.folderId !== folderId));
     setUploads((prev) => prev.filter((u) => u.folderId !== folderId));
+    setNotice(null);
+    setDialog(null);
+    return null;
+  }
+
+  async function confirmDeleteFolders(): Promise<string | null> {
+    if (dialog?.kind !== "delete-folders") return null;
+    const ids = dialog.folders.map((f) => f.folderId);
+    const result = await deleteFolders(ids);
+    if (!result.ok) return result.error;
+    const gone = new Set(ids);
+    setFolders((prev) => prev.filter((f) => !gone.has(f.folderId)));
+    setUploads((prev) => prev.filter((u) => !gone.has(u.folderId)));
+    setSelectedFolders(null);
+    setSelectedFiles(null);
+    setNotice(null);
+    setDialog(null);
+    return null;
+  }
+
+  async function confirmDeleteDocuments(): Promise<string | null> {
+    if (dialog?.kind !== "delete-documents") return null;
+    const ids = dialog.documents.map((d) => d.documentId);
+    const result = await deleteDocuments(ids);
+    if (!result.ok) return result.error;
+    const gone = new Set(ids);
+    setFolders((prev) => prev.map((f) => ({ ...f, documents: f.documents.filter((d) => !gone.has(d.documentId)) })));
+    setSelectedFiles(null);
     setNotice(null);
     setDialog(null);
     return null;
@@ -517,9 +597,53 @@ export function DocumentsView({
           aria-label="Folders"
           className="flex shrink-0 flex-col gap-1 rounded-t-[20px] border-b border-border bg-bg px-3 py-5 md:w-60 md:rounded-l-[20px] md:rounded-tr-none md:border-r md:border-b-0"
         >
-          <p className="px-2.5 text-[11px] font-bold tracking-[0.88px] text-muted">FOLDERS</p>
+          <div className="flex min-h-7 items-center justify-between gap-1 pl-2.5">
+            <p className="text-[11px] font-bold tracking-[0.88px] text-muted">FOLDERS</p>
+            {folders.length > 0 && !selectedFolders && (
+              <div className="flex">
+                <ListActionButton small onClick={() => setSelectedFolders(new Set())}>
+                  Select
+                </ListActionButton>
+                <ListActionButton
+                  small
+                  danger
+                  onClick={() => setDialog({ kind: "delete-folders", folders, all: true })}
+                >
+                  Delete all
+                </ListActionButton>
+              </div>
+            )}
+          </div>
+          {selectedFolders && (
+            <SelectionBar
+              compact
+              selected={selectedFolders.size}
+              total={folders.length}
+              noun="folders"
+              onSelectAll={() => setSelectedFolders(new Set(folders.map((f) => f.folderId)))}
+              onSelectNone={() => setSelectedFolders(new Set())}
+              onDelete={() =>
+                setDialog({
+                  kind: "delete-folders",
+                  folders: folders.filter((f) => selectedFolders.has(f.folderId)),
+                  all: false,
+                })
+              }
+              onCancel={() => setSelectedFolders(null)}
+            />
+          )}
           <ul className="flex flex-col gap-1">
             {folders.map((folder) =>
+              selectedFolders ? (
+                <SelectableRow
+                  key={folder.folderId}
+                  compact
+                  checked={selectedFolders.has(folder.folderId)}
+                  onToggle={() => setSelectedFolders((prev) => toggled(prev ?? new Set(), folder.folderId))}
+                  icon={folder.locked ? <LockIcon label="Locked" /> : <FolderIcon />}
+                  label={folder.name}
+                />
+              ) :
               renamingId === folder.folderId ? (
                 <li key={folder.folderId} className="px-1 py-1">
                   <NameField
@@ -548,7 +672,7 @@ export function DocumentsView({
               ),
             )}
           </ul>
-          {creating ? (
+          {selectedFolders ? null : creating ? (
             <div className="mt-1 rounded-lg bg-surface p-2.5 shadow-[0px_1px_3px_0px_rgba(0,0,0,0.06)]">{newFolderField}</div>
           ) : (
             <button
@@ -580,6 +704,25 @@ export function DocumentsView({
                   </h2>
                   <p className="text-xs text-muted">{plural(selected.documents.length, "file", "files")}</p>
                 </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                {selected.documents.length > 0 && !selectedFiles && (
+                  <>
+                    <ListActionButton onClick={() => setSelectedFiles(new Set())}>Select</ListActionButton>
+                    <ListActionButton
+                      danger
+                      onClick={() =>
+                        setDialog({
+                          kind: "delete-documents",
+                          documents: selected.documents,
+                          folderName: selected.name,
+                          all: true,
+                        })
+                      }
+                    >
+                      Delete all
+                    </ListActionButton>
+                  </>
+                )}
                 {!selected.locked && (
                   <button
                     type="button"
@@ -589,6 +732,7 @@ export function DocumentsView({
                     + Upload
                   </button>
                 )}
+                </div>
                 <input
                   ref={fileInput}
                   type="file"
@@ -603,6 +747,25 @@ export function DocumentsView({
                   }}
                 />
               </div>
+
+              {selectedFiles && (
+                <SelectionBar
+                  selected={selectedFiles.size}
+                  total={selected.documents.length}
+                  noun="files"
+                  onSelectAll={() => setSelectedFiles(new Set(selected.documents.map((d) => d.documentId)))}
+                  onSelectNone={() => setSelectedFiles(new Set())}
+                  onDelete={() =>
+                    setDialog({
+                      kind: "delete-documents",
+                      documents: selected.documents.filter((d) => selectedFiles.has(d.documentId)),
+                      folderName: selected.name,
+                      all: false,
+                    })
+                  }
+                  onCancel={() => setSelectedFiles(null)}
+                />
+              )}
 
               {selected.locked ? (
                 <div className="flex flex-col gap-1 rounded-xl bg-subtle px-3.5 py-3 text-[13px] text-ink">
@@ -696,7 +859,17 @@ export function DocumentsView({
                       </div>
                     </li>
                   ))}
-                  {selected.documents.map((document) => (
+                  {selected.documents.map((document) =>
+                    selectedFiles ? (
+                      <SelectableRow
+                        key={document.documentId}
+                        checked={selectedFiles.has(document.documentId)}
+                        onToggle={() => setSelectedFiles((prev) => toggled(prev ?? new Set(), document.documentId))}
+                        icon={<FileTypeBadge type={document.type} />}
+                        label={document.fileName}
+                        detail={document.locked ? `Locked · ${formatFileSize(document.size)}` : formatFileSize(document.size)}
+                      />
+                    ) : (
                     <DocumentRow
                       key={document.documentId}
                       document={document}
@@ -713,7 +886,8 @@ export function DocumentsView({
                         setDropTargetId(null);
                       }}
                     />
-                  ))}
+                  )
+                  )}
                 </ul>
               )}
 
@@ -763,6 +937,41 @@ export function DocumentsView({
           {dialog.folder.documents.length > 0
             ? `Its ${plural(dialog.folder.documents.length, "file", "files")} will be deleted too. This can’t be undone.`
             : "This can’t be undone."}
+        </ConfirmDialog>
+      )}
+
+      {dialog?.kind === "delete-folders" && (
+        <ConfirmDialog
+          title={
+            dialog.all
+              ? `Delete all ${plural(dialog.folders.length, "folder", "folders")}?`
+              : `Delete ${plural(dialog.folders.length, "folder", "folders")}?`
+          }
+          confirmLabel={dialog.all ? "Delete all folders" : "Delete folders"}
+          onConfirm={confirmDeleteFolders}
+          onClose={() => setDialog(null)}
+        >
+          {(() => {
+            const files = dialog.folders.reduce((sum, f) => sum + f.documents.length, 0);
+            return files > 0
+              ? `Their ${plural(files, "file", "files")} will be deleted too. This can’t be undone.`
+              : "This can’t be undone.";
+          })()}
+        </ConfirmDialog>
+      )}
+
+      {dialog?.kind === "delete-documents" && (
+        <ConfirmDialog
+          title={
+            dialog.all
+              ? `Delete all ${plural(dialog.documents.length, "file", "files")} in “${dialog.folderName}”?`
+              : `Delete ${plural(dialog.documents.length, "file", "files")}?`
+          }
+          confirmLabel={dialog.all ? "Delete all files" : "Delete files"}
+          onConfirm={confirmDeleteDocuments}
+          onClose={() => setDialog(null)}
+        >
+          This can’t be undone.
         </ConfirmDialog>
       )}
 

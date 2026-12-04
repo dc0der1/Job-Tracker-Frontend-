@@ -62,6 +62,13 @@ export async function deleteFolder(folderId: string): Promise<DocumentActionResu
   return result.ok ? { ok: true, data: null } : toError(result);
 }
 
+/** Deletes several folders and their files in one request. */
+export async function deleteFolders(folderIds: string[]): Promise<DocumentActionResult<null>> {
+  const token = await requireToken();
+  const result = await apiRequest<null>("POST", "/api/folder/delete", { token, body: { ids: folderIds.map(String) } });
+  return result.ok ? { ok: true, data: null } : toError(result);
+}
+
 // ---- Documents ----
 
 /** Where the browser uploads a file: PUT it to `url` with `headers`, then call completeUpload. */
@@ -103,6 +110,13 @@ export async function completeUpload(
 export async function deleteDocument(documentId: string): Promise<DocumentActionResult<null>> {
   const token = await requireToken();
   const result = await apiRequest<null>("DELETE", `/api/document/${id(documentId)}`, { token });
+  return result.ok ? { ok: true, data: null } : toError(result);
+}
+
+/** Deletes several files in one request. */
+export async function deleteDocuments(documentIds: string[]): Promise<DocumentActionResult<null>> {
+  const token = await requireToken();
+  const result = await apiRequest<null>("POST", "/api/document/delete", { token, body: { ids: documentIds.map(String) } });
   return result.ok ? { ok: true, data: null } : toError(result);
 }
 

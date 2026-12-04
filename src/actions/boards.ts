@@ -64,3 +64,10 @@ export async function deleteBoard(kanbanId: string): Promise<BoardActionResult<n
   const result = await apiRequest<null>("DELETE", `/api/kanban/${encodeURIComponent(kanbanId)}`, { token });
   return result.ok ? { ok: true, data: null } : toError(result);
 }
+
+/** Deletes several boards, with their columns and jobs, in one request. */
+export async function deleteBoards(kanbanIds: string[]): Promise<BoardActionResult<null>> {
+  const token = await requireToken();
+  const result = await apiRequest<null>("POST", "/api/kanban/delete", { token, body: { ids: kanbanIds.map(String) } });
+  return result.ok ? { ok: true, data: null } : toError(result);
+}

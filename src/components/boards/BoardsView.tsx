@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useState } from "react";
-import { createBoard, deleteBoard, updateBoard } from "@/actions/boards";
+import { createBoard, deleteBoard, deleteBoards, updateBoard } from "@/actions/boards";
 import type { KanbanResponse } from "@/lib/api";
 import { useRefreshOnReturn } from "@/lib/useRefreshOnReturn";
 import type { BoardFields } from "@/lib/validation";
@@ -11,6 +11,7 @@ import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LockIcon } from "@/components/ui/LockIcon";
+import { ListActionButton, SelectionBar } from "@/components/ui/SelectionBar";
 import { chipClassForPosition } from "@/components/board/KanbanColumn";
 import { BoardFormDialog, type BoardSubmitResult } from "./BoardFormDialog";
 
@@ -18,6 +19,7 @@ type DialogState =
   | { kind: "create" }
   | { kind: "edit"; board: KanbanResponse }
   | { kind: "delete"; board: KanbanResponse }
+  | { kind: "delete-many"; boards: KanbanResponse[]; all: boolean }
   | null;
 
 /** Locked boards come without their jobs, so use the columns' counts for them. */
@@ -26,16 +28,39 @@ const columnJobs = (board: KanbanResponse, column: KanbanResponse["columns"][num
 const jobCount = (board: KanbanResponse) => board.columns.reduce((sum, c) => sum + columnJobs(board, c), 0);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** "Their 16 columns and 42 jobs will be deleted too." */
+function manyBoardsSummary(boards: KanbanResponse[]) {
+  const columns = boards.reduce((sum, b) => sum + b.columns.length, 0);
+  const jobs = boards.reduce((sum, b) => sum + jobCount(b), 0);
+  if (columns === 0) return "";
+  return `Their ${plural(columns, "column", "columns")}${jobs > 0 ? ` and ${plural(jobs, "job", "jobs")}` : ""} will be deleted too.`;
+}
+
 /** How many column chips a card shows before "+N more". */
 const PREVIEW_COLUMNS = 4;
 
-function BoardCard({ board, onEdit, onDelete }: { board: KanbanResponse; onEdit: () => void; onDelete: () => void }) {
+/** While choosing boards to delete: whether this one is chosen, and how to change it. */
+type Selection = { checked: boolean; onToggle: () => void };
+
+function BoardCard({
+  board,
+  onEdit,
+  onDelete,
+  selection,
+}: {
+  board: KanbanResponse;
+  onEdit: () => void;
+  onDelete: () => void;
+  selection?: Selection;
+}) {
   const columns = [...board.columns].sort((a, b) => a.position - b.position);
   const jobs = jobCount(board);
 
   return (
     <article
       className={`group relative flex min-h-48 w-full flex-col gap-4 rounded-[18px] border p-5 transition-[border-color,box-shadow] ${
+        selection?.checked ? "ring-2 ring-accent " : ""
+      }${
         board.locked
           ? "border-dashed border-border bg-bg"
           : "border-border bg-surface hover:border-muted/40 hover:shadow-[0px_12px_28px_-12px_rgba(23,23,28,0.18)] has-focus-visible:ring-2 has-focus-visible:ring-accent"
@@ -50,7 +75,18 @@ function BoardCard({ board, onEdit, onDelete }: { board: KanbanResponse; onEdit:
             </span>
           )}
           <h2 className={`text-[17px] font-bold tracking-[-0.2px] wrap-break-word ${board.locked ? "text-muted" : "text-ink"}`}>
-            {board.locked ? (
+            {selection ? (
+              // The label's ::after covers the card, so clicking anywhere ticks the box.
+              <label className="flex cursor-pointer items-start gap-2.5 after:absolute after:inset-0 after:rounded-[18px]">
+                <input
+                  type="checkbox"
+                  checked={selection.checked}
+                  onChange={selection.onToggle}
+                  className="relative z-10 mt-1 size-4 shrink-0 accent-accent"
+                />
+                {board.title}
+              </label>
+            ) : board.locked ? (
               board.title
             ) : (
               // The link's ::after covers the card, so clicking anywhere opens the board.
@@ -69,6 +105,7 @@ function BoardCard({ board, onEdit, onDelete }: { board: KanbanResponse; onEdit:
           )}
         </div>
         {/* Above the stretched link, so the menu stays clickable. */}
+        {!selection && (
         <ActionMenu
           label={`${board.title} board options`}
           className="relative z-10"
@@ -77,6 +114,7 @@ function BoardCard({ board, onEdit, onDelete }: { board: KanbanResponse; onEdit:
             { label: "Delete board", onSelect: onDelete, danger: true },
           ]}
         />
+        )}
       </div>
 
       {columns.length > 0 && (
@@ -116,6 +154,8 @@ export function BoardsView({
   const router = useRouter();
   const [boards, setBoards] = useState(initialBoards);
   const [dialog, setDialog] = useState<DialogState>(null);
+  /** Chosen boards while choosing several to delete; null when not choosing. */
+  const [selected, setSelected] = useState<Set<string> | null>(null);
 
   // Coming back to this page re-fetches the boards (job counts may have
   // changed); take the fresh list when it arrives.
@@ -126,8 +166,14 @@ export function BoardsView({
     setBoards(initialBoards);
   }
 
-  // Don't leave a dialog open on a page Next.js hides on navigation.
-  useLayoutEffect(() => () => setDialog(null), []);
+  // Don't leave a dialog open (or boards chosen) on a page Next.js hides on navigation.
+  useLayoutEffect(
+    () => () => {
+      setDialog(null);
+      setSelected(null);
+    },
+    [],
+  );
 
   async function submitBoard(fields: BoardFields): Promise<BoardSubmitResult> {
     if (dialog?.kind === "edit") {
@@ -157,6 +203,26 @@ export function BoardsView({
     return null;
   }
 
+  async function confirmDeleteMany(): Promise<string | null> {
+    if (dialog?.kind !== "delete-many") return null;
+    const ids = dialog.boards.map((b) => b.kanbanId);
+    const result = await deleteBoards(ids);
+    if (!result.ok) return result.error ?? "Couldn’t delete the boards.";
+    const gone = new Set(ids);
+    setBoards((prev) => prev.filter((b) => !gone.has(b.kanbanId)));
+    setSelected(null);
+    setDialog(null);
+    return null;
+  }
+
+  const toggle = (kanbanId: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(kanbanId)) next.delete(kanbanId);
+      else next.add(kanbanId);
+      return next;
+    });
+
   const usable = boards.filter((b) => !b.locked);
   const locked = boards.filter((b) => b.locked);
   const card = (board: KanbanResponse) => (
@@ -165,6 +231,9 @@ export function BoardsView({
         board={board}
         onEdit={() => setDialog({ kind: "edit", board })}
         onDelete={() => setDialog({ kind: "delete", board })}
+        selection={
+          selected ? { checked: selected.has(board.kanbanId), onToggle: () => toggle(board.kanbanId) } : undefined
+        }
       />
     </li>
   );
@@ -191,10 +260,34 @@ export function BoardsView({
             )}
           </p>
         </div>
-        <Button size="sm" onClick={() => setDialog({ kind: "create" })}>
-          + New board
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {boards.length > 0 && !selected && (
+            <>
+              <ListActionButton onClick={() => setSelected(new Set())}>Select</ListActionButton>
+              <ListActionButton danger onClick={() => setDialog({ kind: "delete-many", boards, all: true })}>
+                Delete all
+              </ListActionButton>
+            </>
+          )}
+          <Button size="sm" onClick={() => setDialog({ kind: "create" })}>
+            + New board
+          </Button>
+        </div>
       </div>
+
+      {selected && (
+        <SelectionBar
+          selected={selected.size}
+          total={boards.length}
+          noun="boards"
+          onSelectAll={() => setSelected(new Set(boards.map((b) => b.kanbanId)))}
+          onSelectNone={() => setSelected(new Set())}
+          onDelete={() =>
+            setDialog({ kind: "delete-many", boards: boards.filter((b) => selected.has(b.kanbanId)), all: false })
+          }
+          onCancel={() => setSelected(null)}
+        />
+      )}
 
       {boards.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-[20px] border-[1.5px] border-dashed border-border p-10 text-center">
@@ -254,6 +347,21 @@ export function BoardsView({
           onSubmit={submitBoard}
           onClose={() => setDialog(null)}
         />
+      )}
+
+      {dialog?.kind === "delete-many" && (
+        <ConfirmDialog
+          title={
+            dialog.all
+              ? `Delete all ${plural(dialog.boards.length, "board", "boards")}?`
+              : `Delete ${plural(dialog.boards.length, "board", "boards")}?`
+          }
+          confirmLabel={dialog.all ? "Delete all boards" : "Delete boards"}
+          onConfirm={confirmDeleteMany}
+          onClose={() => setDialog(null)}
+        >
+          {manyBoardsSummary(dialog.boards)} This can’t be undone.
+        </ConfirmDialog>
       )}
 
       {dialog?.kind === "delete" && (
