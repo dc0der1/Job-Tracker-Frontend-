@@ -49,6 +49,17 @@ export function formatAppliedDate(iso: string): string {
   });
 }
 
+/** The follow-up date suggested for a new application: a week after applying. */
+export const FOLLOW_UP_AFTER_DAYS = 7;
+
+/** "2026-12-03" + 7 -> "2026-12-10" ("" stays ""). */
+export function addDays(iso: string, days: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d + days));
+  return date.toISOString().slice(0, 10);
+}
+
 /** Today's date as YYYY-MM-DD in the user's own time zone. */
 export function todayIso(): string {
   const now = new Date();

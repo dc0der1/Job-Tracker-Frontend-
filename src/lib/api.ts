@@ -106,6 +106,9 @@ export type JobResponse = {
   location: string | null;
   workMode: WorkMode | null;
   source: string | null;
+  /** ISO dates. */
+  followUpDate: string | null;
+  deadline: string | null;
   sortOrder: number;
 };
 
@@ -195,4 +198,6 @@ export type AccountResponse = {
   lockedFiles: number;
   /** The one-time choice of what to keep on the free plan is still open. */
   canChoose: boolean;
+  /** Follow-up and deadline reminder emails are on (sent on Premium only). */
+  reminderEmails: boolean;
 };

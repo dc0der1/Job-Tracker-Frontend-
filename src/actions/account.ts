@@ -54,3 +54,12 @@ export async function chooseWhatToKeep(choice: FreePlanChoice): Promise<ChoiceRe
   refreshDashboard();
   redirect("/dashboard/plan?kept=chosen");
 }
+
+/** Turns follow-up and deadline reminder emails on or off. */
+export async function setReminderEmails(on: boolean): Promise<ChoiceResult> {
+  const token = await requireToken();
+  const result = await apiRequest<AccountResponse>("PATCH", "/api/account/reminders", { token, body: { enabled: on } });
+  if (!result.ok) return toError(result);
+  revalidatePath("/dashboard/plan");
+  return { ok: true };
+}

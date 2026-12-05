@@ -4,7 +4,16 @@ import { useId, useRef, useState, type SubmitEvent } from "react";
 import { FormField, fieldClass } from "@/components/ui/FormField";
 import { Modal, ModalCloseButton } from "@/components/ui/Modal";
 import type { JobResponse } from "@/lib/api";
-import { CONTACT_TYPES, CONTACT_TYPE_LABELS, WORK_MODES, WORK_MODE_LABELS, sourceHref, todayIso } from "@/lib/jobs";
+import {
+  CONTACT_TYPES,
+  CONTACT_TYPE_LABELS,
+  FOLLOW_UP_AFTER_DAYS,
+  WORK_MODES,
+  WORK_MODE_LABELS,
+  addDays,
+  sourceHref,
+  todayIso,
+} from "@/lib/jobs";
 import { JOB_LIMITS, hasErrors, validateJob, type FieldErrors, type JobFields } from "@/lib/validation";
 
 export type JobDialogMode = { kind: "create"; columnId: string } | { kind: "edit"; job: JobResponse };
@@ -24,10 +33,13 @@ type JobDialogProps = {
 
 function initialFields(mode: JobDialogMode): JobFields {
   if (mode.kind === "create") {
+    const today = todayIso();
     return {
       company: "",
       position: "",
-      appliedDate: todayIso(),
+      appliedDate: today,
+      followUpDate: addDays(today, FOLLOW_UP_AFTER_DAYS),
+      deadline: "",
       description: "",
       contactName: "",
       contactRole: "",
@@ -49,6 +61,8 @@ function initialFields(mode: JobDialogMode): JobFields {
     source: job.source ?? "",
     location: job.location ?? "",
     workMode: job.workMode ?? "",
+    followUpDate: job.followUpDate ?? "",
+    deadline: job.deadline ?? "",
   };
 }
 
@@ -64,8 +78,17 @@ export function JobDialog({ mode, columns, onSubmit, onDelete, onClose }: JobDia
   const titleId = useId();
   const isEdit = mode.kind === "edit";
 
+  // While the follow-up date is still the suggested one (a week after applying),
+  // it moves along with the applied date.
+  const [followUpTouched, setFollowUpTouched] = useState(mode.kind === "edit");
+
   const set = (field: keyof JobFields) => (value: string) => {
-    setFields((prev) => ({ ...prev, [field]: value }));
+    if (field === "followUpDate") setFollowUpTouched(true);
+    setFields((prev) => ({
+      ...prev,
+      [field]: value,
+      ...(field === "appliedDate" && !followUpTouched ? { followUpDate: addDays(value, FOLLOW_UP_AFTER_DAYS) } : {}),
+    }));
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
@@ -181,6 +204,32 @@ export function JobDialog({ mode, columns, onSubmit, onDelete, onClose }: JobDia
                 onChange={(e) => set("appliedDate")(e.target.value)}
                 disabled={pending}
                 className={fieldClass(errors.appliedDate)}
+              />
+            )}
+          </FormField>
+          <FormField label="Follow up on" error={errors.followUpDate} hint="Premium emails you a reminder that day.">
+            {(a11y) => (
+              <input
+                {...a11y}
+                type="date"
+                name="followUpDate"
+                value={fields.followUpDate}
+                onChange={(e) => set("followUpDate")(e.target.value)}
+                disabled={pending}
+                className={fieldClass(errors.followUpDate)}
+              />
+            )}
+          </FormField>
+          <FormField label="Deadline" error={errors.deadline} hint="When the application closes.">
+            {(a11y) => (
+              <input
+                {...a11y}
+                type="date"
+                name="deadline"
+                value={fields.deadline}
+                onChange={(e) => set("deadline")(e.target.value)}
+                disabled={pending}
+                className={fieldClass(errors.deadline)}
               />
             )}
           </FormField>

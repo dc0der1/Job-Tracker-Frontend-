@@ -84,6 +84,8 @@ export type JobFields = {
   source: string;
   location: string;
   workMode: string;
+  followUpDate: string;
+  deadline: string;
 };
 
 /** Mirrors JobDetailsRequest: required fields and the @Size limits, with the same messages. */
@@ -113,7 +115,9 @@ export function validateJob(fields: JobFields): FieldErrors<JobFields> {
     if (!errors[field] && fields[field].trim().length > max) errors[field] = long;
   }
 
-  if (fields.appliedDate && !/^\d{4}-\d{2}-\d{2}$/.test(fields.appliedDate)) errors.appliedDate = JOB_MESSAGES.dateInvalid;
+  for (const field of ["appliedDate", "followUpDate", "deadline"] as const) {
+    if (fields[field] && !/^\d{4}-\d{2}-\d{2}$/.test(fields[field])) errors[field] = JOB_MESSAGES.dateInvalid;
+  }
 
   return errors;
 }

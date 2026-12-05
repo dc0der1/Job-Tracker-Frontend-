@@ -26,7 +26,7 @@ export const onlyOwnItems =
 
 const jobListStrategy = onlyOwnItems(verticalListSortingStrategy);
 
-/** A job as the shared JobCard shows it: company, position, applied date, place and contact type. */
+/** A job as the shared JobCard shows it: company, position, applied date, place, follow-up, deadline and contact type. */
 export function toCardJob(job: JobResponse): Job {
   return {
     company: job.company,
@@ -35,6 +35,8 @@ export function toCardJob(job: JobResponse): Job {
     meta: [
       job.appliedDate ? formatAppliedDate(job.appliedDate) : null,
       formatPlace(job.location, job.workMode) || null,
+      job.followUpDate ? `Follow up ${formatAppliedDate(job.followUpDate)}` : null,
+      job.deadline ? `Closes ${formatAppliedDate(job.deadline)}` : null,
       job.contactType ? CONTACT_TYPE_LABELS[job.contactType] : null,
     ].filter((item): item is string => item !== null),
   };

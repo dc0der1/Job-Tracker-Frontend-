@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { lockedSummary } from "@/components/plan/lockedSummary";
+import { ReminderSwitch } from "@/components/plan/ReminderSettings";
 import { LockIcon } from "@/components/ui/LockIcon";
 import { Button } from "@/components/ui/Button";
 import { LoadError } from "@/components/ui/LoadError";
@@ -40,6 +41,7 @@ async function Plan({ searchParams }: Pick<PageProps<"/dashboard/plan">, "search
       )}
       <CurrentPlan account={account} />
       {hasLocked(account) && <Locked account={account} />}
+      <Reminders account={account} />
       <section aria-labelledby="compare" className="flex flex-col gap-4">
         <h2 id="compare" className="text-lg font-bold text-ink">
           Compare plans
@@ -88,6 +90,37 @@ function Locked({ account }: { account: AccountResponse }) {
           .
         </li>
       </ul>
+    </section>
+  );
+}
+
+/** Follow-up and deadline reminder emails: a switch on Premium, an explanation on Free. */
+function Reminders({ account }: { account: AccountResponse }) {
+  const premium = account.plan === "PREMIUM";
+  return (
+    <section
+      aria-labelledby="reminders-heading"
+      className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-6"
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 id="reminders-heading" className="text-lg font-bold text-ink">
+          Email reminders
+        </h2>
+        {!premium && (
+          <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-ink">Premium</span>
+        )}
+      </div>
+      <p className="text-sm leading-relaxed text-muted">
+        One email on the days a job’s follow-up date comes up, or its deadline is two days away or less. Set the
+        dates when you add or edit a job.
+      </p>
+      {premium ? (
+        <ReminderSwitch on={account.reminderEmails} email={account.email} />
+      ) : (
+        <p className="text-sm text-muted">
+          You can already set follow-up dates and deadlines; with Premium you also get the emails.
+        </p>
+      )}
     </section>
   );
 }
@@ -168,13 +201,17 @@ function featureList(id: PlanId, limits: PlanLimits) {
     `${limits.maxFolders} document folders`,
     `${limits.maxFiles} files`,
     `${formatStorageLimit(limits.maxStorage)} of storage for CVs and letters`,
-    ...(id === "PREMIUM" ? ["Monthly application report for Arbetsförmedlingen, with PDF and CSV downloads"] : []),
+    ...(id === "PREMIUM"
+      ? [
+          "Email reminders to follow up, and before application deadlines",
+          "Monthly application report for Arbetsförmedlingen, with PDF and CSV downloads",
+        ]
+      : []),
   ];
 }
 
 /** Planned for Premium, so the page says what's coming without promising a date. */
 const PLANNED = [
-  "Follow-up and deadline reminders by email",
   "Insights: response rate and which sources lead to interviews",
 ];
 

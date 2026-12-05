@@ -21,6 +21,8 @@ const JOB_FIELDS = new Set<string>([
   "source",
   "location",
   "workMode",
+  "followUpDate",
+  "deadline",
 ]);
 
 async function requireToken(): Promise<string> {
@@ -65,6 +67,8 @@ function toDetails(fields: JobFields) {
     source: optional(fields.source),
     location: optional(fields.location),
     workMode: (WORK_MODES as readonly string[]).includes(fields.workMode) ? fields.workMode : null,
+    followUpDate: fields.followUpDate || null,
+    deadline: fields.deadline || null,
   };
 }
 
