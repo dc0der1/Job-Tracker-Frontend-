@@ -205,15 +205,11 @@ function featureList(id: PlanId, limits: PlanLimits) {
       ? [
           "Email reminders to follow up, and before application deadlines",
           "Monthly application report for Arbetsförmedlingen, with PDF and CSV downloads",
+          "Insights: reply and interview rates, and which sources lead to interviews",
         ]
       : []),
   ];
 }
-
-/** Planned for Premium, so the page says what's coming without promising a date. */
-const PLANNED = [
-  "Insights: response rate and which sources lead to interviews",
-];
 
 function PlanCard({ id, current }: { id: PlanId; current: boolean }) {
   const plan = PLANS[id];
@@ -242,20 +238,6 @@ function PlanCard({ id, current }: { id: PlanId; current: boolean }) {
           </li>
         ))}
       </ul>
-
-      {premium && (
-        <div className="flex flex-col gap-2.5">
-          <p className="text-[11px] font-bold tracking-[0.88px] text-muted">COMING TO PREMIUM</p>
-          <ul className="flex flex-col gap-2 text-sm text-muted">
-            {PLANNED.map((item) => (
-              <li key={item} className="flex gap-2.5">
-                <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-muted/60" />
-                {item}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
 
       {premium && !current && (
         <div className="mt-auto flex flex-col gap-2 pt-1">

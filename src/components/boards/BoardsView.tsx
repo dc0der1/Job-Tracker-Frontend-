@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LockIcon } from "@/components/ui/LockIcon";
 import { ListActionButton, SelectionBar } from "@/components/ui/SelectionBar";
-import { chipClassForPosition } from "@/components/board/KanbanColumn";
+import { chipClass } from "@/lib/columnColors";
 import { BoardFormDialog, type BoardSubmitResult } from "./BoardFormDialog";
 
 type DialogState =
@@ -122,9 +122,9 @@ function BoardCard({
           {columns.slice(0, PREVIEW_COLUMNS).map((column) => (
             <li
               key={column.columnId}
-              className={`rounded-md px-2 py-0.75 text-xs font-semibold text-ink ${chipClassForPosition(column.position)}`}
+              className={`rounded-md px-2 py-0.75 text-xs font-semibold ${chipClass(column)}`}
             >
-              {column.name} <span className="font-medium text-muted">{columnJobs(board, column)}</span>
+              {column.name} <span className="font-medium opacity-65">{columnJobs(board, column)}</span>
             </li>
           ))}
           {columns.length > PREVIEW_COLUMNS && (

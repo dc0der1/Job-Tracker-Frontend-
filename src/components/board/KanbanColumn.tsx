@@ -1,17 +1,15 @@
 import type { CSSProperties, HTMLAttributes, ReactNode, Ref } from "react";
 import { JobCard, type Job } from "@/components/ui/JobCard";
+import { chipClass } from "@/lib/columnColors";
 
 export type ColumnDef = {
   name: string;
-  /** Tailwind background class for the column's name chip. */
+  /** Tailwind background and text classes for the column's name chip. */
   chipClass: string;
 };
 
-/** Chip colors in board order; columns past the fourth reuse them. */
-const CHIP_CLASSES = ["bg-applied", "bg-interviewed", "bg-followed", "bg-accent-soft"];
-
-export const chipClassForPosition = (position: number) =>
-  CHIP_CLASSES[((position % CHIP_CLASSES.length) + CHIP_CLASSES.length) % CHIP_CLASSES.length];
+/** The default chip classes for a column at this position (before a colour is picked). */
+export const chipClassForPosition = (position: number) => chipClass({ position });
 
 /** The columns every new board starts with (also created by the backend). */
 export const DEFAULT_COLUMNS: ColumnDef[] = ["Applied", "Interviewed", "Followed up", "Offer"].map(
@@ -20,7 +18,7 @@ export const DEFAULT_COLUMNS: ColumnDef[] = ["Applied", "Interviewed", "Followed
 
 export function ColumnChip({ column, className = "" }: { column: ColumnDef; className?: string }) {
   return (
-    <span className={`rounded-md px-2 py-0.75 text-[13px] font-semibold text-ink ${column.chipClass} ${className}`}>
+    <span className={`rounded-md px-2 py-0.75 text-[13px] font-semibold ${column.chipClass} ${className}`}>
       {column.name}
     </span>
   );

@@ -37,7 +37,8 @@ import { BoardFormDialog, type BoardSubmitResult } from "@/components/boards/Boa
 import { ColumnNameField } from "./ColumnNameField";
 import { EditableColumn, JobDragPreview, onlyOwnItems, toCardJob, type DragData } from "./EditableColumn";
 import { JobDialog, type JobDialogMode, type JobSubmitResult } from "./JobDialog";
-import { KanbanColumn, chipClassForPosition } from "./KanbanColumn";
+import { KanbanColumn } from "./KanbanColumn";
+import { chipClass } from "@/lib/columnColors";
 
 function AddColumn({ kanbanId, onCreated }: { kanbanId: string; onCreated: (column: ColumnResponse) => void }) {
   const [adding, setAdding] = useState(false);
@@ -472,7 +473,7 @@ export function BoardView({ board }: { board: KanbanResponse }) {
               <DragOverlay>
                 {activeColumn && (
                   <KanbanColumn
-                    column={{ name: activeColumn.name, chipClass: chipClassForPosition(activeColumn.position) }}
+                    column={{ name: activeColumn.name, chipClass: chipClass(activeColumn) }}
                     jobs={activeColumn.jobs.map(toCardJob)}
                     count={activeColumn.jobs.length}
                     className="h-full rotate-1 cursor-grabbing shadow-[0px_16px_32px_-8px_rgba(23,23,28,0.25)]"

@@ -2,6 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { apiRequest, isAuthFailure, type ApiResult, type ColumnResponse } from "@/lib/api";
+import { COLUMN_COLORS, type ColumnColor } from "@/lib/columnColors";
+import { STAGES, type Stage } from "@/lib/jobs";
 import { deleteSession, getSessionToken } from "@/lib/session";
 import { MESSAGES, validateColumnName } from "@/lib/validation";
 
@@ -46,6 +48,30 @@ export async function renameColumn(columnId: string, name: string): Promise<Colu
   const result = await apiRequest<ColumnResponse>("PATCH", `/api/column/${encodeURIComponent(columnId)}`, {
     token,
     body: { name: name.trim() },
+  });
+  return result.ok ? { ok: true, data: result.data } : toError(result);
+}
+
+/** Sets the colour of the column's name chip. */
+export async function setColumnColor(columnId: string, color: ColumnColor): Promise<ColumnActionResult> {
+  if (!(COLUMN_COLORS as readonly string[]).includes(color)) return { ok: false, error: "Please choose a colour." };
+
+  const token = await requireToken();
+  const result = await apiRequest<ColumnResponse>("PATCH", `/api/column/${encodeURIComponent(columnId)}/color`, {
+    token,
+    body: { color },
+  });
+  return result.ok ? { ok: true, data: result.data } : toError(result);
+}
+
+/** Sets what the column means for Insights (Applied, Interview, Offer…). */
+export async function setColumnStage(columnId: string, stage: Stage): Promise<ColumnActionResult> {
+  if (!(STAGES as readonly string[]).includes(stage)) return { ok: false, error: "Please choose a stage." };
+
+  const token = await requireToken();
+  const result = await apiRequest<ColumnResponse>("PATCH", `/api/column/${encodeURIComponent(columnId)}/stage`, {
+    token,
+    body: { stage },
   });
   return result.ok ? { ok: true, data: result.data } : toError(result);
 }

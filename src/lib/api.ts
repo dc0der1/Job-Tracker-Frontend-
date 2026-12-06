@@ -2,7 +2,8 @@ import "server-only";
 import { headers as requestHeaders } from "next/headers";
 import type { DocumentType } from "./documents";
 import type { PlanId } from "./plans";
-import type { ContactType, WorkMode } from "./jobs";
+import type { ColumnColor } from "./columnColors";
+import type { ContactType, Stage, WorkMode } from "./jobs";
 
 /**
  * Thin client for the Spring Boot backend. Only used on the server (server
@@ -140,6 +141,10 @@ export type ColumnResponse = {
   name: string;
   count: number;
   position: number;
+  /** What being in this column means for an application (used by Insights). */
+  stage: Stage;
+  /** The background of the column's name chip. */
+  color: ColumnColor;
   /** Top to bottom. */
   jobs: JobResponse[];
 };
@@ -200,4 +205,22 @@ export type AccountResponse = {
   canChoose: boolean;
   /** Follow-up and deadline reminder emails are on (sent on Premium only). */
   reminderEmails: boolean;
+};
+
+/** One job as the Insights page sees it (GET /api/insights). */
+export type InsightJobResponse = {
+  jobId: string;
+  boardId: string;
+  appliedDate: string | null;
+  /** The furthest stage it got to: SAVED, APPLIED, INTERVIEW or OFFER. */
+  reached: Stage;
+  /** The stage of the column it is in now (REJECTED if it was turned down). */
+  stage: Stage;
+  source: string | null;
+  location: string | null;
+  workMode: WorkMode | null;
+};
+export type InsightsResponse = {
+  boards: { boardId: string; title: string }[];
+  jobs: InsightJobResponse[];
 };

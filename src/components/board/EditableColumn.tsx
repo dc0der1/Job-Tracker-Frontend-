@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { SortableContext, useSortable, verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { deleteColumn, renameColumn } from "@/actions/columns";
+import { deleteColumn, renameColumn, setColumnColor, setColumnStage } from "@/actions/columns";
 import type { ColumnResponse, JobResponse } from "@/lib/api";
-import { CONTACT_TYPE_LABELS, badgeColor, formatAppliedDate, formatPlace } from "@/lib/jobs";
+import { CONTACT_TYPE_LABELS, badgeColor, formatAppliedDate, formatPlace, type Stage } from "@/lib/jobs";
 import { JobCard, type Job } from "@/components/ui/JobCard";
 import { ColumnMenu } from "./ColumnMenu";
 import { ColumnNameField } from "./ColumnNameField";
-import { ColumnChip, KanbanColumn, chipClassForPosition } from "./KanbanColumn";
+import { ColumnChip, KanbanColumn } from "./KanbanColumn";
+import { chipClass, type ColumnColor } from "@/lib/columnColors";
 
 /** Drag data, so the board can tell columns and jobs apart. */
 export type DragData = { type: "column" } | { type: "job"; columnId: string };
@@ -74,7 +75,7 @@ type EditableColumnProps = {
 /** A board column: drag to reorder, rename, delete, and a sortable list of its jobs. */
 export function EditableColumn({ column, onRenamed, onDeleted, onError, onAddJob, onOpenJob }: EditableColumnProps) {
   const [editing, setEditing] = useState(false);
-  const def = { name: column.name, chipClass: chipClassForPosition(column.position) };
+  const def = { name: column.name, chipClass: chipClass(column) };
   // While renaming, the column can't be picked up (so selecting text in the
   // field doesn't drag it), but things can still be dropped on it.
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
@@ -93,6 +94,18 @@ export function EditableColumn({ column, onRenamed, onDeleted, onError, onAddJob
     onRenamed(result.data);
     setEditing(false);
     return null;
+  }
+
+  async function handleStage(stage: Stage) {
+    const result = await setColumnStage(column.columnId, stage);
+    if (result.ok) onRenamed(result.data);
+    else onError(result.error);
+  }
+
+  async function handleColor(color: ColumnColor) {
+    const result = await setColumnColor(column.columnId, color);
+    if (result.ok) onRenamed(result.data);
+    else onError(result.error);
   }
 
   async function handleDelete() {
@@ -163,6 +176,10 @@ export function EditableColumn({ column, onRenamed, onDeleted, onError, onAddJob
           <ColumnMenu
             columnName={column.name}
             jobCount={column.jobs.length}
+            stage={column.stage}
+            onStage={handleStage}
+            color={column.color}
+            onColor={handleColor}
             onRename={() => setEditing(true)}
             onDelete={handleDelete}
           />

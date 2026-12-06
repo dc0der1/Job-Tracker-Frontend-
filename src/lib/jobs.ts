@@ -22,6 +22,18 @@ export const WORK_MODE_LABELS: Record<WorkMode, string> = {
   HYBRID: "Hybrid",
 };
 
+/** What being in a column means for an application; set per column, used by Insights. */
+export const STAGES = ["SAVED", "APPLIED", "INTERVIEW", "OFFER", "REJECTED"] as const;
+export type Stage = (typeof STAGES)[number];
+
+export const STAGE_LABELS: Record<Stage, string> = {
+  SAVED: "Not applied yet",
+  APPLIED: "Applied",
+  INTERVIEW: "Interview",
+  OFFER: "Offer",
+  REJECTED: "Rejected",
+};
+
 /** "Stockholm (Hybrid)", "Remote", "Stockholm", or "" when neither is set. */
 export function formatPlace(location: string | null, workMode: WorkMode | null): string {
   const mode = workMode ? WORK_MODE_LABELS[workMode] : "";
