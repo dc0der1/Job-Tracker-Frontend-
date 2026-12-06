@@ -5,6 +5,7 @@ import { Suspense, startTransition, useActionState, useState, type ChangeEvent, 
 import { login, register, type AuthFormState } from "@/actions/auth";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { GoogleButton, GoogleSignInError } from "./GoogleSignIn";
 import { Turnstile } from "./Turnstile";
 import {
@@ -163,10 +164,9 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           onChange={update("email")}
           error={errors.email}
         />
-        <Input
+        <PasswordInput
           label="Password"
           name="password"
-          type="password"
           autoComplete={mode === "signup" ? "new-password" : "current-password"}
           placeholder={mode === "signup" ? "At least 8 characters" : "Your password"}
           value={fields.password}

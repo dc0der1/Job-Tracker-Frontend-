@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CopyButton } from "@/components/report/CopyButton";
 import { MonthPicker } from "@/components/report/MonthPicker";
+import { ReportDownloads } from "@/components/report/ReportDownloads";
 import { LoadError } from "@/components/ui/LoadError";
 import type { ReportApplicationResponse, ReportResponse } from "@/lib/api";
 import { badgeColor, formatPlace, sourceHref } from "@/lib/jobs";
@@ -54,7 +55,6 @@ async function Report({ searchParams }: Pick<PageProps<"/dashboard/report">, "se
     label: value === currentMonth(now) ? `${formatMonth(value)} (so far)` : formatMonth(value),
   }));
   const count = report.applications.length;
-  const exportHref = (format: "pdf" | "csv") => `/dashboard/report/export?month=${month}&format=${format}`;
 
   return (
     <>
@@ -63,12 +63,7 @@ async function Report({ searchParams }: Pick<PageProps<"/dashboard/report">, "se
         {count > 0 && (
           <div className="flex flex-wrap gap-2 sm:ml-auto">
             <CopyButton text={allApplicationLines(report)} label="Copy all" copiedLabel="Copied all" className="py-2" />
-            <a href={exportHref("pdf")} download className={DOWNLOAD_CLASS}>
-              Download PDF
-            </a>
-            <a href={exportHref("csv")} download className={DOWNLOAD_CLASS}>
-              Download CSV
-            </a>
+            <ReportDownloads month={month} />
           </div>
         )}
       </div>
@@ -92,9 +87,6 @@ async function Report({ searchParams }: Pick<PageProps<"/dashboard/report">, "se
     </>
   );
 }
-
-const DOWNLOAD_CLASS =
-  "inline-flex items-center justify-center rounded-lg bg-ink px-3 py-2 text-[13px] font-semibold text-surface transition-colors hover:bg-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 function Deadline({ report, now }: { report: ReportResponse; now: Date }) {
   const count = report.applications.length;
