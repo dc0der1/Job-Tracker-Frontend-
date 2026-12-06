@@ -2,15 +2,21 @@
 
 | Part | Where | Notes |
 |---|---|---|
-| Frontend (this repo) | **Netlify** | Next.js; settings in `netlify.toml` |
-| API (`jobTracker` repo) | **Google Cloud Run** | GraalVM native image from its `Dockerfile` |
-| Database | **Neon** (PostgreSQL) | Tables are created by Hibernate on first start |
+| Frontend (this repo) | **Google Cloud Run**, service `trackr-web` | Next.js `output: "standalone"`, built from this repo's `Dockerfile` |
+| API (`jobTracker` repo) | **Google Cloud Run**, service `trackr-api` | GraalVM native image from its `Dockerfile` |
+| Database | **Neon** (PostgreSQL) | Tables and new columns are created by Hibernate on start |
 | CVs and personal letters | **Cloudflare R2** | The browser uploads and downloads directly with signed links |
+| Reminder emails | **Resend**, sending from your own domain | Sent by the API once a day, started by **Cloud Scheduler** |
 
-Order: Neon → R2 → Cloud Run → Netlify → Google OAuth redirect URI.
+Order: Neon → R2 and Turnstile → API → frontend → Google OAuth → Resend →
+Cloud Scheduler.
 
-Put the database and Cloud Run in the same region (or close): every page load
-makes API calls, and each of those makes database calls.
+Put the database and both Cloud Run services in the same region (or close):
+every page load makes API calls, and each of those makes database calls.
+
+> The site used to run on Netlify. Netlify's free plan charges deploys in
+> credits, which ran out after a handful of deploys a day, so the frontend moved
+> to Cloud Run. `netlify.toml` is left over from that and is not used.
 
 ---
 
@@ -28,7 +34,9 @@ makes API calls, and each of those makes database calls.
 Neon's free plan scales to zero after a few minutes idle; the first query after
 that waits briefly while it wakes up.
 
-## 2. Cloudflare R2 (files)
+## 2. Cloudflare R2 (files) and Turnstile
+
+### R2
 
 1. **R2 → Create bucket**, e.g. `trackr-documents`. Keep public access **off**:
    files are only reachable through signed links the API hands out.
@@ -38,7 +46,7 @@ that waits briefly while it wakes up.
    ```json
    [
      {
-       "AllowedOrigins": ["https://YOUR-SITE.netlify.app", "http://localhost:3000"],
+       "AllowedOrigins": ["https://YOUR-SITE", "http://localhost:3000"],
        "AllowedMethods": ["PUT", "GET"],
        "AllowedHeaders": ["content-type"],
        "MaxAgeSeconds": 3600
@@ -63,18 +71,19 @@ its own token, and put those values in the API's local environment.
 In the Cloudflare dashboard → **Turnstile → Add widget**:
 
 - Widget name: `Trackr sign-up`
-- Hostnames: `YOUR-SITE.netlify.app` (and your own domain, if any). Add
-  `localhost` too if you want to try it locally.
+- Hostnames: your site's host (e.g. `trackr-web-….run.app`, and your own
+  domain if any). Add `localhost` too if you want to try it locally.
 - Widget mode: **Managed**
 
-It shows a **site key** (public: the frontend's `NEXT_PUBLIC_TURNSTILE_SITE_KEY`)
-and a **secret key** (the API's `TURNSTILE_SECRET_KEY`). Without them, sign-up
-works with no check, which is how local development runs.
+It shows a **site key** (public: the frontend's `NEXT_PUBLIC_TURNSTILE_SITE_KEY`,
+passed when building the image) and a **secret key** (the API's
+`TURNSTILE_SECRET_KEY`). Without them, sign-up works with no check, which is how
+local development runs.
 
 ### The shared secret between frontend and API
 
-Make one random value for `API_PROXY_SECRET`. Both Netlify and Cloud Run get
-the same one:
+Make one random value for `API_PROXY_SECRET`. Both Cloud Run services read it
+from the same secret:
 
 ```bash
 openssl rand -base64 32
@@ -83,104 +92,215 @@ openssl rand -base64 32
 With it set, the API only answers requests from the frontend, which passes on
 each visitor's address so the rate limits apply per visitor.
 
-## 3. Google Cloud Run (API)
+## 3. Google Cloud setup (once)
 
-Needs the `gcloud` CLI and Docker. Building the native image takes several
-minutes and ~8 GB of memory, so it's built locally and pushed.
+Needs the `gcloud` CLI and Docker. On Windows, `gcloud` is
+`%LOCALAPPDATA%\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd`; run it from
+PowerShell.
 
 ```bash
-cd jobTracker
 PROJECT=your-gcp-project
 REGION=europe-north1   # a "tier 1" region gets the full free allowance
-IMAGE=$REGION-docker.pkg.dev/$PROJECT/trackr/api
+REPO=$REGION-docker.pkg.dev/$PROJECT/trackr
 
 gcloud config set project $PROJECT
-gcloud services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
+gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
+  secretmanager.googleapis.com cloudscheduler.googleapis.com
 gcloud artifacts repositories create trackr --repository-format=docker --location=$REGION
 gcloud auth configure-docker $REGION-docker.pkg.dev
+```
 
-# Secrets. printf (not echo, not pasting + Enter) so no newline ends up in the
-# value: a trailing newline would make API_PROXY_SECRET never match.
-printf '%s' 'postgresql://...'      | gcloud secrets create trackr-database-url --data-file=-   # Neon, direct (unpooled)
-printf '%s' "$(openssl rand -base64 48)" | gcloud secrets create trackr-jwt-key --data-file=-
-printf '%s' 'R2 SECRET ACCESS KEY'  | gcloud secrets create trackr-r2-secret --data-file=-
-printf '%s' 'SAME AS ON NETLIFY'    | gcloud secrets create trackr-proxy-secret --data-file=-   # API_PROXY_SECRET
-printf '%s' 'TURNSTILE SECRET KEY'  | gcloud secrets create trackr-turnstile-secret --data-file=-
+### Secrets
+
+Create them in **Secret Manager** (console: **Security → Secret Manager →
+Create secret**, paste the value, keep the defaults) or from the command line.
+On the command line use `printf`, not `echo`, so no newline ends up in the value:
+a trailing newline would make `API_PROXY_SECRET` never match.
+
+| Secret | Value | Used by |
+|---|---|---|
+| `trackr-database-url` | Neon's direct (unpooled) connection string | API |
+| `trackr-jwt-key` | `openssl rand -base64 48` | API |
+| `trackr-r2-secret` | R2 secret access key | API |
+| `trackr-proxy-secret` | the shared `API_PROXY_SECRET` | API and frontend |
+| `trackr-turnstile-secret` | Turnstile secret key | API |
+| `trackr-resend-api-key` | Resend API key (step 7) | API |
+| `trackr-cron-secret` | `openssl rand -hex 32` (step 8) | API and Cloud Scheduler |
+| `trackr-google-client-secret` | Google OAuth client secret | frontend |
+
+```bash
+printf '%s' 'VALUE' | gcloud secrets create trackr-database-url --data-file=-
+# …and so on for each secret.
+
 PROJECT_NUMBER=$(gcloud projects describe $PROJECT --format='value(projectNumber)')
-for s in trackr-database-url trackr-jwt-key trackr-r2-secret trackr-proxy-secret trackr-turnstile-secret; do
+for s in trackr-database-url trackr-jwt-key trackr-r2-secret trackr-proxy-secret \
+         trackr-turnstile-secret trackr-resend-api-key trackr-cron-secret trackr-google-client-secret; do
   gcloud secrets add-iam-policy-binding $s \
     --member="serviceAccount:$PROJECT_NUMBER-compute@developer.gserviceaccount.com" \
     --role=roles/secretmanager.secretAccessor
 done
+```
 
-docker build -t $IMAGE:v1 .
-docker push $IMAGE:v1
+Also set a **budget alert** (Billing → Budgets & alerts, e.g. at 1 USD), since
+Cloud Run requires a billing account.
+
+## 4. API on Cloud Run
+
+Building the native image takes several minutes and ~8 GB of memory, so it's
+built locally and pushed.
+
+```bash
+cd jobTracker
+docker build -t $REPO/api:v1 .
+docker push $REPO/api:v1
 
 gcloud run deploy trackr-api \
-  --image=$IMAGE:v1 --region=$REGION \
+  --image=$REPO/api:v1 --region=$REGION \
   --allow-unauthenticated \
   --min-instances=0 --max-instances=2 \
   --cpu=1 --memory=512Mi --concurrency=80 \
-  --set-env-vars="GOOGLE_CLIENT_ID=...,R2_ENDPOINT=https://ACCOUNT_ID.r2.cloudflarestorage.com,R2_BUCKET=trackr-documents,R2_ACCESS_KEY_ID=...,CORS_ALLOWED_ORIGINS=https://YOUR-SITE.netlify.app" \
-  --set-secrets="DATABASE_URL_UNPOOLED=trackr-database-url:latest,SECRET_KEY=trackr-jwt-key:latest,R2_SECRET_ACCESS_KEY=trackr-r2-secret:latest,API_PROXY_SECRET=trackr-proxy-secret:latest,TURNSTILE_SECRET_KEY=trackr-turnstile-secret:latest"
+  --set-env-vars="GOOGLE_CLIENT_ID=...,R2_ENDPOINT=https://ACCOUNT_ID.r2.cloudflarestorage.com,R2_BUCKET=trackr-documents,R2_ACCESS_KEY_ID=...,APP_URL=https://YOUR-SITE,EMAIL_FROM=Trackr <reminders@YOUR-DOMAIN>" \
+  --set-secrets="DATABASE_URL_UNPOOLED=trackr-database-url:latest,SECRET_KEY=trackr-jwt-key:latest,R2_SECRET_ACCESS_KEY=trackr-r2-secret:latest,API_PROXY_SECRET=trackr-proxy-secret:latest,TURNSTILE_SECRET_KEY=trackr-turnstile-secret:latest,RESEND_API_KEY=trackr-resend-api-key:latest,REMINDERS_CRON_SECRET=trackr-cron-secret:latest"
 ```
 
+- `APP_URL` is the frontend's address. Links and logos in reminder emails point
+  there.
 - `--allow-unauthenticated` makes the URL reachable, but with
   `API_PROXY_SECRET` set it refuses (403) anything not sent by the frontend.
-- `--max-instances=2` caps what a traffic spike (or abuse) can cost. Also set a
-  **budget alert** (Billing → Budgets & alerts, e.g. at 1 USD), since Cloud Run
-  requires a billing account.
+  The one exception is the daily reminder run, which checks
+  `REMINDERS_CRON_SECRET` instead.
+- `--max-instances=2` caps what a traffic spike (or abuse) can cost.
 - Built-in limits against abuse: sign-ups 5 per hour per visitor, logins 20 per
   15 minutes, 600 requests a minute per visitor; per account 50 files, 100 MB
   and 30 folders. The rate limits are counted per instance, so with two
   instances someone can get up to twice as far.
 - The service URL it prints (`https://trackr-api-….run.app`) is the frontend's
   `API_URL`.
-- To release a new version: build and push with a new tag (`v2`), then run
-  `gcloud run deploy trackr-api --image=$IMAGE:v2 --region=$REGION` (the
-  environment variables are kept).
 
 Check it: `curl https://trackr-api-….run.app/api/folder` should answer **403**
 (the API is up, and refusing callers other than the frontend).
 
-## 4. Netlify (frontend)
+## 5. Frontend on Cloud Run
 
-1. **Add new site → Import an existing project**, pick this repository.
-   Netlify reads the build settings from `netlify.toml`.
-2. **Site configuration → Environment variables**:
+`NEXT_PUBLIC_…` values are built into the page, so the Turnstile site key is
+passed when building the image. `.dockerignore` keeps `.env.local` out of the
+image.
 
-   | Variable | Value |
-   |---|---|
-   | `API_URL` | the Cloud Run URL, without a trailing slash |
-   | `GOOGLE_CLIENT_ID` | as in `.env.local` |
-   | `GOOGLE_CLIENT_SECRET` | as in `.env.local` (mark as secret) |
-   | `APP_URL` | `https://YOUR-SITE.netlify.app` (or your own domain) |
-   | `API_PROXY_SECRET` | the same value as on Cloud Run (mark as secret) |
-   | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | the Turnstile site key |
+```bash
+docker build --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=YOUR_SITE_KEY -t $REPO/web:v1 .
+docker push $REPO/web:v1
 
-   `NEXT_PUBLIC_…` values are built into the page, so set it before the first
-   deploy (or redeploy after changing it).
+gcloud run deploy trackr-web \
+  --image=$REPO/web:v1 --region=$REGION \
+  --allow-unauthenticated --port=8080 --memory=512Mi --max-instances=3 \
+  --set-env-vars="API_URL=https://trackr-api-….run.app,GOOGLE_CLIENT_ID=...,APP_URL=https://YOUR-SITE" \
+  --set-secrets="API_PROXY_SECRET=trackr-proxy-secret:latest,GOOGLE_CLIENT_SECRET=trackr-google-client-secret:latest"
+```
 
-3. Deploy. If you change the site's address later, update `APP_URL`,
-   `CORS_ALLOWED_ORIGINS` on Cloud Run, the R2 CORS policy and the Google
-   redirect URI to match.
+- `API_URL` has no trailing slash.
+- `APP_URL` is the frontend's own address (its `….run.app` URL, or your own
+  domain). It's not known before the first deploy: deploy once, then run
+  `gcloud run services update trackr-web --region=$REGION --update-env-vars=APP_URL=https://…`
+  and set the same value on the API.
+- The frontend serves the logos used in reminder emails (`public/email/`) and
+  the fonts for the report PDF (`public/fonts/`), so both must be in the image.
 
-## 5. Google sign-in
+If you change the site's address later, update `APP_URL` on both services, the
+Turnstile hostnames, the R2 CORS policy and the Google OAuth settings to match.
+
+## 6. Google sign-in
 
 In Google Cloud Console → **APIs & Services → Credentials → your OAuth client**:
 
-- Authorized JavaScript origins: `https://YOUR-SITE.netlify.app`
-- Authorized redirect URIs: `https://YOUR-SITE.netlify.app/auth/google/callback`
+- Authorized JavaScript origins: `https://YOUR-SITE`
+- Authorized redirect URIs: `https://YOUR-SITE/auth/google/callback`
 
 Keep the `localhost:3000` entries for development.
 
+## 7. Resend (reminder emails)
+
+Premium accounts get an email when a job's follow-up date or deadline comes up.
+Resend only sends from a domain you own (it refuses `run.app` and other shared
+domains).
+
+1. **Resend → Domains → Add domain**, enter your domain, and add the DNS records
+   it shows at your domain registrar. Wait until it says **Verified**.
+2. **Resend → API Keys → Create API key**: permission *Sending access*, limited
+   to that domain. Store it as the secret `trackr-resend-api-key`.
+3. Set the API's `EMAIL_FROM` to an address on exactly that domain, e.g.
+   `Trackr <reminders@YOUR-DOMAIN>`. A subdomain such as `mail.YOUR-DOMAIN` is
+   refused when the key is limited to the bare domain.
+
+Without `RESEND_API_KEY`, the API writes emails to its log instead of sending
+them, which is how local development runs.
+
+## 8. Cloud Scheduler (daily reminder run)
+
+Once a day, Cloud Scheduler calls the API, which emails everyone with a
+follow-up due (today, or up to 3 days ago and not yet emailed) or a deadline in
+the next 2 days. Each date is emailed once.
+
+**Cloud Scheduler → Create job** (or the command below):
+
+- Region: any Cloud Scheduler region, e.g. `europe-west1`
+- Frequency: `0 8 * * *`, time zone `Europe/Stockholm` (08:00 every day)
+- Target: **HTTP**, method **POST**,
+  URL `https://trackr-api-….run.app/api/internal/reminders/run`
+- Header: `X-Cron-Secret` = the value of `trackr-cron-secret`
+
+```bash
+gcloud scheduler jobs create http trackr-reminders \
+  --location=europe-west1 \
+  --schedule="0 8 * * *" --time-zone="Europe/Stockholm" \
+  --http-method=POST \
+  --uri="https://trackr-api-….run.app/api/internal/reminders/run" \
+  --headers="X-Cron-Secret=THE CRON SECRET"
+```
+
+The API answers `{"sent": n, "failed": n}`. A failed email is tried again on
+the next run. To send the reminders right now (for a test):
+
+```bash
+gcloud scheduler jobs run trackr-reminders --location=europe-west1
+```
+
 ---
+
+## Releasing a new version
+
+Build and push with the next tag, then point the service at it. Environment
+variables and secrets are kept.
+
+```bash
+# API (from jobTracker/)
+docker build -t $REPO/api:vN . && docker push $REPO/api:vN
+gcloud run deploy trackr-api --image=$REPO/api:vN --region=$REGION --quiet
+
+# Frontend (from this repo)
+docker build --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=YOUR_SITE_KEY -t $REPO/web:vN .
+docker push $REPO/web:vN
+gcloud run deploy trackr-web --image=$REPO/web:vN --region=$REGION --quiet
+```
+
+Deploy the API first when the frontend relies on something new in it. To add
+or change a setting, use `gcloud run services update SERVICE --region=$REGION`
+with `--update-env-vars` or `--update-secrets` (these keep the others).
 
 ## After deploying, check
 
 - Sign up (the human check appears under the password), sign in with Google,
   create a board and a job.
-- Documents: upload a PDF over 6 MB (it goes straight to R2, so Netlify's
-  function size limit doesn't apply), open it, download a DOCX, delete a folder.
+- Documents: upload a large PDF (it goes straight to R2), open it, download a
+  DOCX, delete a folder.
+- Report: download the month's PDF (light and dark) and CSV.
+- Reminders: give a job on a Premium account a follow-up date of today, run
+  the scheduler job, and check the email arrives.
 - The first request after ~15 idle minutes is slower: Cloud Run starts an
   instance (well under a second for the native image) and Neon wakes up.
+
+### Reading the logs on Windows
+
+`gcloud logging read` breaks on filters containing spaces when run from
+PowerShell. Read the logs in the console (**Cloud Run → service → Logs**), or
+call the Logging API's `entries:list` with a token from
+`gcloud auth print-access-token`.
