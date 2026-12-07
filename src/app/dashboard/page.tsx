@@ -8,18 +8,31 @@ import { getBoards } from "@/lib/board";
 export const metadata: Metadata = { title: "My boards – Trackr" };
 
 /** The user's boards: open one, or create, edit and delete boards. */
-export default function BoardsPage() {
+export default function BoardsPage({ searchParams }: PageProps<"/dashboard">) {
   return (
     <Suspense fallback={<BoardsSkeleton />}>
-      <Boards />
+      <Boards searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Boards() {
-  const [result, account] = await Promise.all([getBoards(), getAccount()]);
+async function Boards({ searchParams }: Pick<PageProps<"/dashboard">, "searchParams">) {
+  const [{ password }, result, account] = await Promise.all([searchParams, getBoards(), getAccount()]);
+  // Just set a new password with a reset link (see actions/password.ts).
+  const changed = password === "changed" && (
+    <p role="status" className="rounded-xl bg-followed px-4 py-3 text-sm font-medium text-ink">
+      Your password has been changed. You’re logged in here, and logged out on your other devices.
+    </p>
+  );
   if (!result.ok) return <LoadError message={result.error} retryHref="/dashboard" />;
-  return <BoardsView boards={result.boards} maxBoards={account.ok ? account.account.maxBoards : undefined} />;
+  const view = <BoardsView boards={result.boards} maxBoards={account.ok ? account.account.maxBoards : undefined} />;
+  if (!changed) return view;
+  return (
+    <div className="flex flex-1 flex-col gap-6">
+      {changed}
+      {view}
+    </div>
+  );
 }
 
 function BoardsSkeleton() {

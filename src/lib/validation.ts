@@ -25,6 +25,7 @@ export const MESSAGES = {
   serverUnreachable: "We couldn’t reach the server. Please check your connection and try again.",
   serverError: "Something went wrong on our side. Please try again in a moment.",
   tooManyRequests: "You’re doing that too often. Please try again in a few minutes.",
+  resetLinkInvalid: "This reset link is invalid or has expired. Please ask for a new one.",
 } as const;
 
 // Same regex as the @Pattern on CreateUserRequest.password.
@@ -53,6 +54,20 @@ export function validateRegister(fields: RegisterFields): FieldErrors<RegisterFi
   else if (!PASSWORD_PATTERN.test(fields.password)) errors.password = MESSAGES.passwordWeak;
 
   return errors;
+}
+
+/** The email on the "forgot password" form. */
+export function validateEmail(email: string): string | undefined {
+  if (isBlank(email)) return MESSAGES.emailBlank;
+  if (!EMAIL_PATTERN.test(email)) return MESSAGES.emailInvalid;
+  return undefined;
+}
+
+/** A new password: the same rules as sign-up (ResetPasswordRequest uses CreateUserRequest's). */
+export function validateNewPassword(password: string): string | undefined {
+  if (password.length === 0) return MESSAGES.passwordEmpty;
+  if (!PASSWORD_PATTERN.test(password)) return MESSAGES.passwordWeak;
+  return undefined;
 }
 
 export function validateLogin(fields: LoginFields): FieldErrors<LoginFields> {

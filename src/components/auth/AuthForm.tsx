@@ -178,6 +178,14 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             Use upper & lowercase letters, a number and a symbol (#?!@$%^&*-).
           </p>
         )}
+        {mode === "login" && (
+          <Link
+            href="/forgot-password"
+            className="-mt-3 self-end text-[13px] font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            Forgot password?
+          </Link>
+        )}
         {/* Each answer from the server spends the token, so a new one is fetched. */}
         {mode === "signup" && <Turnstile resetKey={state} />}
         <Button type="submit" size="block" disabled={pending} aria-busy={pending}>
