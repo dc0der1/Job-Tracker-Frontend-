@@ -327,6 +327,35 @@ then cancel from **Manage subscription**. Moving to live mode means repeating
 steps 1–5 with live values and updating the two secrets with
 `gcloud secrets versions add`.
 
+## 10. Your own domain
+
+The site runs at `https://jobtrackstar.com` through a Cloud Run **domain
+mapping** (free, with a Google-managed certificate). The `run.app` address
+still works, but the frontend redirects it (308) to `APP_URL`.
+
+1. Verify the domain in **Google Search Console** (Domain property, TXT
+   record in Cloudflare) with the same Google account that owns the project.
+2. Create the mapping. `gcloud run domain-mappings` doesn't accept a region,
+   so use the API:
+
+   ```bash
+   curl -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+     -H "Content-Type: application/json" \
+     "https://$REGION-run.googleapis.com/apis/domains.cloudrun.com/v1/namespaces/$PROJECT/domainmappings" \
+     -d '{"apiVersion":"domains.cloudrun.com/v1","kind":"DomainMapping",
+          "metadata":{"name":"YOUR-DOMAIN","namespace":"'$PROJECT'"},
+          "spec":{"routeName":"trackr-web","certificateMode":"AUTOMATIC"}}'
+   ```
+
+   A GET on the same URL plus `/YOUR-DOMAIN` lists the DNS records it needs.
+3. In Cloudflare DNS, add those 4 A and 4 AAAA records for `@` as **DNS only**
+   (grey cloud): with the proxy on, Google can't issue the certificate. It took
+   about 25 minutes, plus a few more before HTTPS answered everywhere.
+4. `www`: a **proxied** placeholder record (`A www 192.0.2.1`) and the Redirect
+   Rule template *Redirect from WWW to root*, with *Preserve query string*.
+5. Allow the domain in Google sign-in (origin and redirect URI), Turnstile
+   (hostname) and the R2 CORS policy, then set `APP_URL` on both services.
+
 ---
 
 ## Releasing a new version
