@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
 
 export const metadata: Metadata = {
-  title: "Choose a new password – Trackr",
+  title: "Choose a new password",
   // The link's token is in this page's address: never pass it on to other sites, or to search engines.
   referrer: "no-referrer",
   robots: { index: false, follow: false },

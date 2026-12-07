@@ -4,7 +4,7 @@ import { BoardView } from "@/components/board/BoardView";
 import { LoadError } from "@/components/ui/LoadError";
 import { getBoardById } from "@/lib/board";
 
-export const metadata: Metadata = { title: "Board – Trackr" };
+export const metadata: Metadata = { title: "Board" };
 
 // The board id is only known at request time, so (with Cache Components)
 // reading it has to happen inside <Suspense>, together with loading the board.

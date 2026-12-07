@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ConfirmEmailView } from "@/components/auth/ConfirmEmailView";
 
 export const metadata: Metadata = {
-  title: "Confirm your email – Trackr",
+  title: "Confirm your email",
   // The link's token is in this page's address: never pass it on to other sites, or to search engines.
   referrer: "no-referrer",
   robots: { index: false, follow: false },

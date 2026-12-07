@@ -49,7 +49,7 @@ export function BoardPreview() {
       <div className="overflow-x-auto bg-bg">
         <div className="relative flex min-w-299.5 gap-4 p-6">
           {DEFAULT_COLUMNS.map((column) => (
-            <KanbanColumn key={column.name} column={column} jobs={sampleJobs[column.name] ?? []} />
+            <KanbanColumn key={column.name} column={column} jobs={sampleJobs[column.name] ?? []} heading={false} />
           ))}
 
           <div className="flex min-w-px flex-1 flex-col items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] border-dashed border-border text-muted">

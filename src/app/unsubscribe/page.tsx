@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { UnsubscribeForm } from "@/components/plan/UnsubscribeForm";
 import { Logo } from "@/components/ui/Logo";
 
-export const metadata: Metadata = { title: "Reminder emails – Trackr", robots: { index: false } };
+export const metadata: Metadata = { title: "Reminder emails", robots: { index: false, follow: false } };
 
 /**
  * From the link at the bottom of a reminder email. The email is turned off only

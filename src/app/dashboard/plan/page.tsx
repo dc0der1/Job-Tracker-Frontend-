@@ -13,7 +13,7 @@ import type { AccountResponse } from "@/lib/api";
 import { formatFileSize } from "@/lib/documents";
 import { PLANS, SUPPORT_EMAIL, formatStorageLimit, type PlanId, type PlanLimits } from "@/lib/plans";
 
-export const metadata: Metadata = { title: "Plan – Trackr" };
+export const metadata: Metadata = { title: "Plan" };
 
 /** The user's plan, how much of it is used, and what Premium adds. */
 export default function PlanPage({ searchParams }: PageProps<"/dashboard/plan">) {

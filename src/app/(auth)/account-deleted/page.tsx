@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Button } from "@/components/ui/Button";
 
-export const metadata: Metadata = { title: "Account deleted – Trackr", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Account deleted", robots: { index: false, follow: false } };
 
 /** Where "Delete account" ends up, logged out. */
 export default function AccountDeletedPage() {

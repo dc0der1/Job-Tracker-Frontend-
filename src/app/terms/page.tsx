@@ -5,7 +5,8 @@ import { LEGAL_PAGES_READY, OPERATOR } from "@/lib/legal";
 import { PLANS, PREMIUM_PRICES, SUPPORT_EMAIL, formatStorageLimit } from "@/lib/plans";
 
 export const metadata: Metadata = {
-  title: "Terms of service – Trackr",
+  alternates: { canonical: "/terms" },
+  title: "Terms of service",
   description: "The agreement between you and Trackr: your account, Premium, payments, refunds and cancelling.",
 };
 
@@ -75,7 +76,7 @@ export default function TermsPage() {
           <strong>Free</strong> includes {free.maxBoards} boards, {free.maxFolders} folders, {free.maxFiles} files and{" "}
           {formatStorageLimit(free.maxStorage)} of storage. <strong>Premium</strong> includes {premium.maxBoards}{" "}
           boards, {premium.maxFolders} folders, {premium.maxFiles} files, {formatStorageLimit(premium.maxStorage)} of
-          storage, follow-up and deadline reminder emails, and Insights.
+          storage, follow-up and deadline reminder emails, the monthly application report (PDF and CSV), and Insights.
         </p>
         <p>
           Premium costs {PREMIUM_PRICES.MONTH} kr a month or {PREMIUM_PRICES.YEAR} kr a year. Prices include VAT. We may

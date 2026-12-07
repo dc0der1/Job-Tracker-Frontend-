@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { logout } from "@/actions/auth";
 import { EmailConfirmNotice } from "@/components/account/EmailConfirmNotice";
@@ -7,6 +8,9 @@ import { DashboardNav } from "@/components/ui/DashboardNav";
 import { Logo } from "@/components/ui/Logo";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { getAccount } from "@/lib/account";
+
+// Private pages: never in search results.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 // Visitors without a session are redirected to /login by src/proxy.ts before
 // anything under /dashboard renders. The pages load their data per request

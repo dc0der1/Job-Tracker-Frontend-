@@ -42,6 +42,8 @@ type KanbanColumnProps = {
   handle?: ReactNode;
   /** Extra props for the header row (e.g. a pointer handler that starts a drag). */
   headerProps?: HTMLAttributes<HTMLElement>;
+  /** The name is a heading on the board; the landing page's decorative preview turns that off. */
+  heading?: boolean;
   ref?: Ref<HTMLElement>;
   style?: CSSProperties;
   className?: string;
@@ -58,10 +60,12 @@ export function KanbanColumn({
   footer,
   handle,
   headerProps,
+  heading = true,
   ref,
   style,
   className = "",
 }: KanbanColumnProps) {
+  const Name = heading ? "h2" : "div";
   return (
     <section
       ref={ref}
@@ -73,9 +77,9 @@ export function KanbanColumn({
       <header {...headerProps} className={`flex w-full items-center justify-between gap-2 p-1 ${headerProps?.className ?? ""}`}>
         <div className="flex min-w-0 items-center gap-2">
           {title ?? (
-            <h2 className="min-w-0">
+            <Name className="min-w-0">
               <ColumnChip column={column} />
-            </h2>
+            </Name>
           )}
           <span className="text-[13px] font-medium text-muted">{count ?? jobs.length}</span>
         </div>

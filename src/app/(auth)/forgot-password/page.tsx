@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 
-export const metadata: Metadata = { title: "Reset your password – Trackr" };
+export const metadata: Metadata = { title: "Reset your password", robots: { index: false, follow: true } };
 
 export default function ForgotPasswordPage() {
   return <ForgotPasswordForm />;

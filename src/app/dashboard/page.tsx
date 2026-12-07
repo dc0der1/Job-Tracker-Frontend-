@@ -5,7 +5,7 @@ import { LoadError } from "@/components/ui/LoadError";
 import { getAccount } from "@/lib/account";
 import { getBoards } from "@/lib/board";
 
-export const metadata: Metadata = { title: "My boards – Trackr" };
+export const metadata: Metadata = { title: "My boards" };
 
 /** The user's boards: open one, or create, edit and delete boards. */
 export default function BoardsPage({ searchParams }: PageProps<"/dashboard">) {

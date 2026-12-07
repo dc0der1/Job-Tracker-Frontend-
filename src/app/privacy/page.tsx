@@ -6,7 +6,8 @@ import { LEGAL_PAGES_READY, OPERATOR } from "@/lib/legal";
 import { SUPPORT_EMAIL } from "@/lib/plans";
 
 export const metadata: Metadata = {
-  title: "Privacy policy – Trackr",
+  alternates: { canonical: "/privacy" },
+  title: "Privacy policy",
   description: "What Trackr stores about you, why, who helps us run it, and your rights.",
 };
 

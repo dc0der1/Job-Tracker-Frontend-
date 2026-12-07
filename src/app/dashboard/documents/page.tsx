@@ -5,7 +5,7 @@ import { LoadError } from "@/components/ui/LoadError";
 import { getAccount } from "@/lib/account";
 import { getFolders } from "@/lib/folders";
 
-export const metadata: Metadata = { title: "Documents – Trackr" };
+export const metadata: Metadata = { title: "Documents" };
 
 /** The user's CVs and personal letters, in folders. */
 export default function DocumentsPage({ searchParams }: PageProps<"/dashboard/documents">) {

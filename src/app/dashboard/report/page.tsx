@@ -20,7 +20,7 @@ import {
 } from "@/lib/report";
 import { getReport } from "@/lib/reportServer";
 
-export const metadata: Metadata = { title: "Report – Trackr" };
+export const metadata: Metadata = { title: "Report" };
 
 /** A month's applications, ready for the activity report to Arbetsförmedlingen. */
 export default function ReportPage({ searchParams }: PageProps<"/dashboard/report">) {

@@ -21,7 +21,7 @@ import {
 } from "@/lib/insights";
 import { getInsights } from "@/lib/insightsServer";
 
-export const metadata: Metadata = { title: "Insights – Trackr" };
+export const metadata: Metadata = { title: "Insights" };
 
 /** Reply, interview and offer rates, and what leads to interviews. Premium. */
 export default function InsightsPage({ searchParams }: PageProps<"/dashboard/insights">) {

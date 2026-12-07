@@ -8,7 +8,7 @@ import { getBoards } from "@/lib/board";
 import { getFolders } from "@/lib/folders";
 import { PLANS } from "@/lib/plans";
 
-export const metadata: Metadata = { title: "Choose what to keep – Trackr" };
+export const metadata: Metadata = { title: "Choose what to keep" };
 
 /** After Premium ends: pick which boards, folders and files stay usable on the free plan. */
 export default function ChoosePage() {
