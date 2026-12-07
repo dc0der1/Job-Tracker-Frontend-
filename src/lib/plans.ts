@@ -25,6 +25,12 @@ export const PLANS: Record<PlanId, { name: string; limits: PlanLimits }> = {
   },
 };
 
+/**
+ * Premium's prices in kronor, VAT included. They must match the prices set up
+ * in Stripe, which is what's actually charged.
+ */
+export const PREMIUM_PRICES = { MONTH: 49, YEAR: 490 } as const;
+
 /** A plan's storage allowance: "50 MB", "1 GB". */
 export function formatStorageLimit(bytes: number): string {
   const mb = bytes / (1024 * 1024);

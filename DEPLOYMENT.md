@@ -127,6 +127,8 @@ a trailing newline would make `API_PROXY_SECRET` never match.
 | `trackr-resend-api-key` | Resend API key (step 7) | API |
 | `trackr-cron-secret` | `openssl rand -hex 32` (step 8) | API and Cloud Scheduler |
 | `trackr-google-client-secret` | Google OAuth client secret | frontend |
+| `trackr-stripe-secret-key` | Stripe secret key (step 9) | API |
+| `trackr-stripe-webhook-secret` | Stripe webhook signing secret (step 9) | API |
 
 ```bash
 printf '%s' 'VALUE' | gcloud secrets create trackr-database-url --data-file=-
@@ -264,6 +266,60 @@ the next run. To send the reminders right now (for a test):
 gcloud scheduler jobs run trackr-reminders --location=europe-west1
 ```
 
+## 9. Stripe (Premium payments)
+
+Premium costs 49 kr a month or 490 kr a year, 25% VAT included. Payment, the
+card form, receipts and cancelling all happen on Stripe's own pages; the API
+only stores the customer and subscription ids. Until the five Stripe settings
+below are set, the plan page shows "Coming soon" instead of the price buttons.
+
+Do everything in **test mode** first (the toggle in the Stripe dashboard), then
+repeat it in live mode: test and live have separate keys, prices, tax rates
+and webhooks.
+
+1. **Product catalogue → Add product**: name `Trackr Premium`. Add two
+   recurring prices in **SEK**, both with tax behaviour **Inclusive**:
+   49.00 monthly and 490.00 yearly. Copy each price id (`price_…`).
+2. **Settings → Tax → Tax rates → New** (or **Product catalogue → Tax rates**):
+   `Moms`, 25%, **Inclusive**, country Sweden. Copy its id (`txr_…`).
+3. **Settings → Billing → Customer portal**: turn on *cancel subscriptions*
+   (at the end of the billing period), *switch plans* (add both prices of
+   Trackr Premium), *update payment methods* and *invoice history*. Save.
+4. **Developers → Webhooks → Add endpoint**:
+   URL `https://trackr-api-….run.app/api/billing/webhook`, events
+   `checkout.session.completed`, `customer.subscription.created`,
+   `customer.subscription.updated` and `customer.subscription.deleted`.
+   Reveal its signing secret (`whsec_…`).
+5. Store the secrets and point the API at them:
+
+```bash
+printf '%s' 'sk_test_…'  | gcloud secrets create trackr-stripe-secret-key --data-file=-
+printf '%s' 'whsec_…'    | gcloud secrets create trackr-stripe-webhook-secret --data-file=-
+gcloud run services update trackr-api --region=$REGION \
+  --update-secrets="STRIPE_SECRET_KEY=trackr-stripe-secret-key:latest,STRIPE_WEBHOOK_SECRET=trackr-stripe-webhook-secret:latest" \
+  --update-env-vars="STRIPE_PRICE_MONTHLY=price_…,STRIPE_PRICE_YEARLY=price_…,STRIPE_TAX_RATE=txr_…"
+```
+
+Grant the API's service account access to the two new secrets with the same
+`add-iam-policy-binding` loop as in section 3.
+Use a **restricted key** if you like, with write access to Customers, Checkout
+Sessions and Customer portal, and read access to Subscriptions.
+
+How it fits together:
+
+- Checkout sends the user back to `/dashboard/plan/return`, which confirms the
+  payment with the API before opening the plan page, so Premium shows at once.
+- The webhook keeps the account in step afterwards: renewals extend Premium
+  (to the end of the paid period plus one day of grace), a failed payment
+  keeps it while Stripe retries, and a cancelled subscription ends it at the
+  end of the period.
+- `APP_URL` must be the frontend's real address: Stripe returns users there.
+
+To test, pay with the card `4242 4242 4242 4242` (any future date, any CVC),
+then cancel from **Manage subscription**. Moving to live mode means repeating
+steps 1–5 with live values and updating the two secrets with
+`gcloud secrets versions add`.
+
 ---
 
 ## Releasing a new version
@@ -295,6 +351,8 @@ with `--update-env-vars` or `--update-secrets` (these keep the others).
 - Report: download the month's PDF (light and dark) and CSV.
 - Reminders: give a job on a Premium account a follow-up date of today, run
   the scheduler job, and check the email arrives.
+- Payments: buy Premium with a test card, open **Manage subscription**, and
+  check the webhook's deliveries in Stripe all answered 200.
 - The first request after ~15 idle minutes is slower: Cloud Run starts an
   instance (well under a second for the native image) and Neon wakes up.
 

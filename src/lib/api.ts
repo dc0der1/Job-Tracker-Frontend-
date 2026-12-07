@@ -205,6 +205,16 @@ export type AccountResponse = {
   canChoose: boolean;
   /** Follow-up and deadline reminder emails are on (sent on Premium only). */
   reminderEmails: boolean;
+  /** Premium can be bought (Stripe is set up). */
+  paymentsEnabled: boolean;
+  /** While a paid subscription gives Premium: how often it's billed. */
+  billingInterval: BillingInterval | null;
+  /** ISO timestamp: when the paid period ends (it renews then, or ends if cancelling). */
+  billingPeriodEnd: string | null;
+  /** Cancelled: Premium ends at billingPeriodEnd. */
+  subscriptionCancelling: boolean;
+  /** Has a Stripe customer, so the billing portal (receipts, card, cancelling) can be opened. */
+  canManageBilling: boolean;
 };
 
 /** One job as the Insights page sees it (GET /api/insights). */
@@ -224,3 +234,5 @@ export type InsightsResponse = {
   boards: { boardId: string; title: string }[];
   jobs: InsightJobResponse[];
 };
+
+export type BillingInterval = "MONTH" | "YEAR";

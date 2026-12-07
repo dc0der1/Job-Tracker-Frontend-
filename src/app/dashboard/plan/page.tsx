@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ManageBilling, UpgradeOptions } from "@/components/plan/Billing";
 import { lockedSummary } from "@/components/plan/lockedSummary";
 import { ReminderSwitch } from "@/components/plan/ReminderSettings";
 import { LockIcon } from "@/components/ui/LockIcon";
@@ -29,11 +30,29 @@ export default function PlanPage({ searchParams }: PageProps<"/dashboard/plan">)
 }
 
 async function Plan({ searchParams }: Pick<PageProps<"/dashboard/plan">, "searchParams">) {
-  const [{ kept }, result] = await Promise.all([searchParams, getAccount()]);
+  const { kept, checkout } = await searchParams;
+  // Back from Stripe's checkout (via ./return, which has already confirmed the payment).
+  const returned = checkout === "done";
+  const result = await getAccount();
   if (!result.ok) return <LoadError message={result.error} retryHref="/dashboard/plan" />;
   const account = result.account;
   return (
     <>
+      {returned &&
+        (account.plan === "PREMIUM" ? (
+          <p role="status" className="rounded-xl bg-followed px-4 py-3 text-sm font-medium text-ink">
+            Thank you! Premium is on. Stripe is emailing a receipt to {account.email}.
+          </p>
+        ) : (
+          <p role="status" className="rounded-xl bg-accent-soft px-4 py-3 text-sm font-medium text-ink">
+            Thanks! Your payment is being confirmed; Premium turns on in a moment. Reload this page if it hasn’t.
+          </p>
+        ))}
+      {checkout === "cancelled" && (
+        <p role="status" className="rounded-xl bg-subtle px-4 py-3 text-sm font-medium text-ink">
+          Checkout cancelled. You haven’t been charged.
+        </p>
+      )}
       {kept === "chosen" && (
         <p role="status" className="rounded-xl bg-followed px-4 py-3 text-sm font-medium text-ink">
           Saved. The boards, folders and files you chose are ready to use.
@@ -47,8 +66,8 @@ async function Plan({ searchParams }: Pick<PageProps<"/dashboard/plan">, "search
           Compare plans
         </h2>
         <div className="grid gap-4 md:grid-cols-2">
-          <PlanCard id="FREE" current={account.plan === "FREE"} />
-          <PlanCard id="PREMIUM" current={account.plan === "PREMIUM"} />
+          <PlanCard id="FREE" current={account.plan === "FREE"} paymentsEnabled={account.paymentsEnabled} />
+          <PlanCard id="PREMIUM" current={account.plan === "PREMIUM"} paymentsEnabled={account.paymentsEnabled} />
         </div>
       </section>
     </>
@@ -138,9 +157,11 @@ function CurrentPlan({ account }: { account: AccountResponse }) {
         <h2 id="current-plan" className="text-lg font-bold text-ink">
           You’re on {PLANS[account.plan].name}
         </h2>
-        {premium && account.premiumUntil && (
+        {premium && (account.billingPeriodEnd ?? account.premiumUntil) && (
           <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-ink">
-            Until {dateFormat.format(new Date(account.premiumUntil))}
+            {account.billingPeriodEnd
+              ? `${account.subscriptionCancelling ? "Ends" : "Renews"} ${dateFormat.format(new Date(account.billingPeriodEnd))}`
+              : `Until ${dateFormat.format(new Date(account.premiumUntil!))}`}
           </span>
         )}
       </div>
@@ -155,6 +176,18 @@ function CurrentPlan({ account }: { account: AccountResponse }) {
           format={(used, max) => `${formatFileSize(used)} of ${formatStorageLimit(max)}`}
         />
       </dl>
+      {account.canManageBilling && (
+        <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted">
+            {account.billingInterval
+              ? account.subscriptionCancelling
+                ? "Your subscription is cancelled. You keep Premium until the date above, and won’t be charged again."
+                : `Billed ${account.billingInterval === "YEAR" ? "yearly" : "monthly"}. Cancel, switch between monthly and yearly, or change your card any time.`
+              : "Your receipts and earlier payments are on Stripe’s billing page."}
+          </p>
+          <ManageBilling label={account.billingInterval ? "Manage subscription" : "Billing and receipts"} />
+        </div>
+      )}
     </section>
   );
 }
@@ -211,7 +244,7 @@ function featureList(id: PlanId, limits: PlanLimits) {
   ];
 }
 
-function PlanCard({ id, current }: { id: PlanId; current: boolean }) {
+function PlanCard({ id, current, paymentsEnabled }: { id: PlanId; current: boolean; paymentsEnabled: boolean }) {
   const plan = PLANS[id];
   const premium = id === "PREMIUM";
   return (
@@ -241,10 +274,16 @@ function PlanCard({ id, current }: { id: PlanId; current: boolean }) {
 
       {premium && !current && (
         <div className="mt-auto flex flex-col gap-2 pt-1">
-          <Button size="block" disabled>
-            Coming soon
-          </Button>
-          <p className="text-center text-xs text-muted">Premium isn’t available to buy yet.</p>
+          {paymentsEnabled ? (
+            <UpgradeOptions />
+          ) : (
+            <>
+              <Button size="block" disabled>
+                Coming soon
+              </Button>
+              <p className="text-center text-xs text-muted">Premium isn’t available to buy yet.</p>
+            </>
+          )}
         </div>
       )}
     </article>
