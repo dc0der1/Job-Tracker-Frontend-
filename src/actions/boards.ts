@@ -71,3 +71,20 @@ export async function deleteBoards(kanbanIds: string[]): Promise<BoardActionResu
   const result = await apiRequest<null>("POST", "/api/kanban/delete", { token, body: { ids: kanbanIds.map(String) } });
   return result.ok ? { ok: true, data: null } : toError(result);
 }
+
+/** Deletes the chosen jobs on one board (all or none); returns the board as it is now. */
+export async function deleteBoardJobs(kanbanId: string, jobIds: string[]): Promise<BoardActionResult> {
+  const token = await requireToken();
+  const result = await apiRequest<KanbanResponse>("POST", `/api/kanban/${encodeURIComponent(kanbanId)}/jobs/delete`, {
+    token,
+    body: { ids: jobIds.map(String) },
+  });
+  return result.ok ? { ok: true, data: result.data } : toError(result);
+}
+
+/** "Clear columns": deletes every job on one board, keeping its columns. */
+export async function clearBoardJobs(kanbanId: string): Promise<BoardActionResult> {
+  const token = await requireToken();
+  const result = await apiRequest<KanbanResponse>("POST", `/api/kanban/${encodeURIComponent(kanbanId)}/jobs/clear`, { token });
+  return result.ok ? { ok: true, data: result.data } : toError(result);
+}

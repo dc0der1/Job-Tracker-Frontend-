@@ -26,13 +26,15 @@ import {
   horizontalListSortingStrategy,
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
-import { updateBoard } from "@/actions/boards";
+import { clearBoardJobs, deleteBoardJobs, updateBoard } from "@/actions/boards";
 import { createColumn, moveColumn } from "@/actions/columns";
 import { createJob, deleteJob, moveJob, updateJob } from "@/actions/jobs";
 import type { ColumnResponse, JobResponse, KanbanResponse } from "@/lib/api";
 import { useRefreshOnReturn } from "@/lib/useRefreshOnReturn";
 import type { BoardFields, JobFields } from "@/lib/validation";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ListActionButton, SelectionBar } from "@/components/ui/SelectionBar";
 import { BoardFormDialog, type BoardSubmitResult } from "@/components/boards/BoardFormDialog";
 import { ColumnNameField } from "./ColumnNameField";
 import { EditableColumn, JobDragPreview, onlyOwnItems, toCardJob, type DragData } from "./EditableColumn";
@@ -111,6 +113,8 @@ const columnListStrategy = onlyOwnItems(horizontalListSortingStrategy);
 
 const jobLabel = (job: JobResponse) => `${job.company} – ${job.position}`;
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 /** The signed-in user's board: columns and jobs can be added, edited, dragged and deleted. */
 export function BoardView({ board }: { board: KanbanResponse }) {
   const [columns, setColumns] = useState(() => normalize(board.columns));
@@ -119,6 +123,9 @@ export function BoardView({ board }: { board: KanbanResponse }) {
   const [dialog, setDialog] = useState<JobDialogMode | null>(null);
   const [details, setDetails] = useState({ title: board.title, description: board.description });
   const [editingBoard, setEditingBoard] = useState(false);
+  // The jobs ticked while choosing which to delete; null when not choosing.
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const [confirm, setConfirm] = useState<"delete-selected" | "clear" | null>(null);
   // The board as it was when a job drag started, to undo the drag if saving fails.
   const beforeDrag = useRef<ColumnResponse[] | null>(null);
   const lastOverId = useRef<UniqueIdentifier | null>(null);
@@ -142,6 +149,7 @@ export function BoardView({ board }: { board: KanbanResponse }) {
     () => () => {
       setDialog(null);
       setEditingBoard(false);
+      setConfirm(null);
     },
     [],
   );
@@ -336,6 +344,38 @@ export function BoardView({ board }: { board: KanbanResponse }) {
     return null;
   }
 
+  // ---- Jobs: deleting several, or all of them ----
+
+  const allJobIds = columns.flatMap((c) => c.jobs.map((j) => j.jobId));
+
+  function toggleJob(jobId: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(jobId)) next.delete(jobId);
+      else next.add(jobId);
+      return next;
+    });
+  }
+
+  async function deleteSelectedJobs(): Promise<string | null> {
+    if (!selected || selected.size === 0) return null;
+    const result = await deleteBoardJobs(board.kanbanId, [...selected]);
+    if (!result.ok) return result.error ?? "Couldn’t delete the jobs.";
+    setColumns(normalize(result.data.columns));
+    setSelected(null);
+    setConfirm(null);
+    return null;
+  }
+
+  async function clearColumns(): Promise<string | null> {
+    const result = await clearBoardJobs(board.kanbanId);
+    if (!result.ok) return result.error ?? "Couldn’t clear the columns.";
+    setColumns(normalize(result.data.columns));
+    setSelected(null);
+    setConfirm(null);
+    return null;
+  }
+
   // ---- Board title and description ----
 
   async function saveBoardDetails(fields: BoardFields): Promise<BoardSubmitResult> {
@@ -411,7 +451,15 @@ export function BoardView({ board }: { board: KanbanResponse }) {
             <h1 className="text-xl font-bold tracking-[-0.2px] wrap-break-word text-ink">{details.title}</h1>
             {details.description && <p className="text-[13px] wrap-break-word text-muted">{details.description}</p>}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {allJobIds.length > 0 && !selected && (
+              <>
+                <ListActionButton onClick={() => setSelected(new Set())}>Select</ListActionButton>
+                <ListActionButton danger onClick={() => setConfirm("clear")}>
+                  Clear columns
+                </ListActionButton>
+              </>
+            )}
             <Button variant="secondary" size="sm" onClick={() => setEditingBoard(true)}>
               Edit board
             </Button>
@@ -442,6 +490,20 @@ export function BoardView({ board }: { board: KanbanResponse }) {
           </div>
         )}
 
+        {selected && (
+          <div className="border-b border-border px-6 py-3">
+            <SelectionBar
+              selected={selected.size}
+              total={allJobIds.length}
+              noun="jobs"
+              onSelectAll={() => setSelected(new Set(allJobIds))}
+              onSelectNone={() => setSelected(new Set())}
+              onDelete={() => setConfirm("delete-selected")}
+              onCancel={() => setSelected(null)}
+            />
+          </div>
+        )}
+
         <div className="flex flex-1 overflow-x-auto bg-bg">
           <div className="flex flex-1 gap-4 p-6">
             <DndContext
@@ -465,6 +527,7 @@ export function BoardView({ board }: { board: KanbanResponse }) {
                     onError={setError}
                     onAddJob={(columnId) => setDialog({ kind: "create", columnId })}
                     onOpenJob={(job) => setDialog({ kind: "edit", job })}
+                    selection={selected ? { selected, onToggle: toggleJob } : undefined}
                   />
                 ))}
               </SortableContext>
@@ -485,6 +548,29 @@ export function BoardView({ board }: { board: KanbanResponse }) {
             <AddColumn kanbanId={board.kanbanId} onCreated={(column) => setColumns((prev) => [...prev, ...normalize([column])])} />
           </div>
         </div>
+
+        {confirm === "delete-selected" && selected && (
+          <ConfirmDialog
+            title={`Delete ${plural(selected.size, "job", "jobs")}?`}
+            confirmLabel="Delete jobs"
+            onConfirm={deleteSelectedJobs}
+            onClose={() => setConfirm(null)}
+          >
+            The selected {selected.size === 1 ? "job" : "jobs"} will be deleted from this board. This can’t be undone.
+          </ConfirmDialog>
+        )}
+
+        {confirm === "clear" && (
+          <ConfirmDialog
+            title="Clear all columns?"
+            confirmLabel="Clear columns"
+            onConfirm={clearColumns}
+            onClose={() => setConfirm(null)}
+          >
+            All {plural(allJobIds.length, "job", "jobs")} on “{details.title}” will be deleted. The columns stay, and
+            your other boards aren’t touched. This can’t be undone.
+          </ConfirmDialog>
+        )}
 
         {editingBoard && (
           <BoardFormDialog

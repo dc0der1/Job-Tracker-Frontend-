@@ -43,10 +43,15 @@ export function toCardJob(job: JobResponse): Job {
   };
 }
 
-function SortableJob({ job, onOpen }: { job: JobResponse; onOpen: () => void }) {
+/** While choosing jobs to delete: which are chosen, and how to tick one. */
+export type JobSelection = { selected: ReadonlySet<string>; onToggle: (jobId: string) => void };
+
+function SortableJob({ job, onOpen, selection }: { job: JobResponse; onOpen: () => void; selection?: JobSelection }) {
   const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({
     id: job.jobId,
     data: { type: "job", columnId: job.columnId } satisfies DragData,
+    // No dragging while choosing jobs: a click ticks the box instead.
+    disabled: Boolean(selection),
   });
 
   return (
@@ -58,7 +63,15 @@ function SortableJob({ job, onOpen }: { job: JobResponse; onOpen: () => void }) 
       onPointerDown={(e) => listeners?.onPointerDown?.(e)}
       className={`w-full touch-manipulation ${isDragging ? "opacity-40" : ""}`}
     >
-      <JobCard job={toCardJob(job)} onOpen={onOpen} className="w-full cursor-grab" />
+      {selection ? (
+        <JobCard
+          job={toCardJob(job)}
+          selection={{ checked: selection.selected.has(job.jobId), onToggle: () => selection.onToggle(job.jobId) }}
+          className="w-full"
+        />
+      ) : (
+        <JobCard job={toCardJob(job)} onOpen={onOpen} className="w-full cursor-grab" />
+      )}
     </div>
   );
 }
@@ -70,10 +83,11 @@ type EditableColumnProps = {
   onError: (message: string) => void;
   onAddJob: (columnId: string) => void;
   onOpenJob: (job: JobResponse) => void;
+  selection?: JobSelection;
 };
 
 /** A board column: drag to reorder, rename, delete, and a sortable list of its jobs. */
-export function EditableColumn({ column, onRenamed, onDeleted, onError, onAddJob, onOpenJob }: EditableColumnProps) {
+export function EditableColumn({ column, onRenamed, onDeleted, onError, onAddJob, onOpenJob, selection }: EditableColumnProps) {
   const [editing, setEditing] = useState(false);
   const def = { name: column.name, chipClass: chipClass(column) };
   // While renaming, the column can't be picked up (so selecting text in the
@@ -201,7 +215,7 @@ export function EditableColumn({ column, onRenamed, onDeleted, onError, onAddJob
           <ul aria-label={`Jobs in ${column.name}`} className="flex w-full flex-col gap-2.5">
             {column.jobs.map((job) => (
               <li key={job.jobId}>
-                <SortableJob job={job} onOpen={() => onOpenJob(job)} />
+                <SortableJob job={job} onOpen={() => onOpenJob(job)} selection={selection} />
               </li>
             ))}
           </ul>
