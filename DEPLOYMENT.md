@@ -233,6 +233,13 @@ domains).
    `Trackr <reminders@YOUR-DOMAIN>`. A subdomain such as `mail.YOUR-DOMAIN` is
    refused when the key is limited to the bare domain.
 
+Replies to these emails go to `SUPPORT_EMAIL` (default
+`support@jobtrackstar.com`), which the footer also shows. The domain's DNS is on
+Cloudflare, so **Email → Email Routing** forwards that address to a real inbox:
+verify the inbox under *Destination addresses* first, then add the custom
+address `support` with the action *Send to an email*. Without a routing rule,
+mail to the address bounces with "address not found".
+
 Without `RESEND_API_KEY`, the API writes emails to its log instead of sending
 them, which is how local development runs.
 

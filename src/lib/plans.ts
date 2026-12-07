@@ -31,6 +31,9 @@ export const PLANS: Record<PlanId, { name: string; limits: PlanLimits }> = {
  */
 export const PREMIUM_PRICES = { MONTH: 49, YEAR: 490 } as const;
 
+/** Where users write about their plan, billing or refunds. */
+export const SUPPORT_EMAIL = "support@jobtrackstar.com";
+
 /** A plan's storage allowance: "50 MB", "1 GB". */
 export function formatStorageLimit(bytes: number): string {
   const mb = bytes / (1024 * 1024);

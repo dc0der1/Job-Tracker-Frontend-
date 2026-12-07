@@ -10,7 +10,7 @@ import { LoadError } from "@/components/ui/LoadError";
 import { getAccount } from "@/lib/account";
 import type { AccountResponse } from "@/lib/api";
 import { formatFileSize } from "@/lib/documents";
-import { PLANS, formatStorageLimit, type PlanId, type PlanLimits } from "@/lib/plans";
+import { PLANS, SUPPORT_EMAIL, formatStorageLimit, type PlanId, type PlanLimits } from "@/lib/plans";
 
 export const metadata: Metadata = { title: "Plan – Trackr" };
 
@@ -70,6 +70,13 @@ async function Plan({ searchParams }: Pick<PageProps<"/dashboard/plan">, "search
           <PlanCard id="PREMIUM" current={account.plan === "PREMIUM"} paymentsEnabled={account.paymentsEnabled} />
         </div>
       </section>
+      <p className="text-sm text-muted">
+        Questions about your plan, a payment or a refund? Email{" "}
+        <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-accent hover:underline">
+          {SUPPORT_EMAIL}
+        </a>
+        .
+      </p>
     </>
   );
 }
