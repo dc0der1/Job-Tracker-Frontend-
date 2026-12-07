@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ManageBilling, UpgradeOptions } from "@/components/plan/Billing";
+import { DeleteAccount } from "@/components/plan/DeleteAccount";
 import { lockedSummary } from "@/components/plan/lockedSummary";
 import { ReminderSwitch } from "@/components/plan/ReminderSettings";
 import { LockIcon } from "@/components/ui/LockIcon";
@@ -77,6 +78,7 @@ async function Plan({ searchParams }: Pick<PageProps<"/dashboard/plan">, "search
         </a>
         .
       </p>
+      <DangerZone account={account} />
     </>
   );
 }
@@ -116,6 +118,29 @@ function Locked({ account }: { account: AccountResponse }) {
           .
         </li>
       </ul>
+    </section>
+  );
+}
+
+/** Deleting the account, at the bottom of the page. */
+function DangerZone({ account }: { account: AccountResponse }) {
+  return (
+    <section
+      aria-labelledby="delete-account"
+      className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-6 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="flex flex-col gap-1">
+        <h2 id="delete-account" className="text-lg font-bold text-ink">
+          Delete account
+        </h2>
+        <p className="text-sm leading-relaxed text-muted">
+          Deletes your account with all of your boards, jobs, folders and files, for good.
+        </p>
+      </div>
+      <DeleteAccount
+        email={account.email}
+        premium={account.billingInterval !== null && !account.subscriptionCancelling}
+      />
     </section>
   );
 }

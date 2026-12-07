@@ -1,5 +1,6 @@
 "use client";
 
+import { LEGAL_PAGES_READY } from "@/lib/legal";
 import Link from "next/link";
 import { Suspense, startTransition, useActionState, useState, type ChangeEvent, type SubmitEvent } from "react";
 import { login, register, type AuthFormState } from "@/actions/auth";
@@ -200,6 +201,20 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
       </div>
 
       <GoogleButton from={mode} />
+
+      {mode === "signup" && LEGAL_PAGES_READY && (
+        <p className="-mt-1 text-center text-[13px] leading-relaxed text-muted">
+          By signing up, you agree to the{" "}
+          <Link href="/terms" className="font-medium text-ink underline-offset-2 hover:underline">
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="font-medium text-ink underline-offset-2 hover:underline">
+            Privacy policy
+          </Link>
+          .
+        </p>
+      )}
 
       <p className="text-center text-sm text-muted">
         {text.switchPrompt}{" "}

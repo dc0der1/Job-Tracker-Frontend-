@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { logout } from "@/actions/auth";
+import { EmailConfirmNotice } from "@/components/account/EmailConfirmNotice";
 import { FreePlanNotice } from "@/components/plan/FreePlanNotice";
 import { Button } from "@/components/ui/Button";
 import { DashboardNav } from "@/components/ui/DashboardNav";
@@ -31,6 +32,9 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
 
       <main className="flex flex-1 flex-col px-6 py-8 md:px-10">
         <Suspense fallback={null}>
+          <EmailNotice />
+        </Suspense>
+        <Suspense fallback={null}>
           <PlanNotice />
         </Suspense>
         {children}
@@ -44,4 +48,11 @@ async function PlanNotice() {
   const result = await getAccount();
   if (!result.ok || !result.account.canChoose) return null;
   return <FreePlanNotice account={result.account} />;
+}
+
+/** Signed up with a password and hasn't clicked the "confirm your email" link yet. */
+async function EmailNotice() {
+  const result = await getAccount();
+  if (!result.ok || result.account.emailConfirmed !== false) return null;
+  return <EmailConfirmNotice email={result.account.email} />;
 }

@@ -215,6 +215,8 @@ export type AccountResponse = {
   subscriptionCancelling: boolean;
   /** Has a Stripe customer, so the billing portal (receipts, card, cancelling) can be opened. */
   canManageBilling: boolean;
+  /** The email is confirmed (false: signed up with a password and hasn't clicked the link yet). */
+  emailConfirmed: boolean;
 };
 
 /** One job as the Insights page sees it (GET /api/insights). */

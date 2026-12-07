@@ -63,3 +63,15 @@ export async function setReminderEmails(on: boolean): Promise<ChoiceResult> {
   revalidatePath("/dashboard/plan");
   return { ok: true };
 }
+
+/**
+ * Deletes the account and everything in it, then logs out. `email` is the
+ * account's email typed again to confirm. Only returns on failure.
+ */
+export async function deleteAccount(email: string): Promise<ChoiceResult> {
+  const token = await requireToken();
+  const result = await apiRequest<null>("POST", "/api/account/delete", { token, body: { email } });
+  if (!result.ok) return toError(result);
+  await deleteSession();
+  redirect("/account-deleted");
+}

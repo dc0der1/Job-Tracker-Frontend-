@@ -26,6 +26,8 @@ export const MESSAGES = {
   serverError: "Something went wrong on our side. Please try again in a moment.",
   tooManyRequests: "You’re doing that too often. Please try again in a few minutes.",
   resetLinkInvalid: "This reset link is invalid or has expired. Please ask for a new one.",
+  confirmLinkInvalid:
+    "This confirmation link has already been used or isn’t valid. If your email still isn’t confirmed, send a new link from your boards page.",
 } as const;
 
 // Same regex as the @Pattern on CreateUserRequest.password.
