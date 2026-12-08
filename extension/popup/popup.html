@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Trackr</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <img src="../icons/32.png" alt="" width="22" height="22" />
+      <strong>Trackr</strong>
+      <a id="open-site" href="https://jobtrackstar.com/dashboard" target="_blank" rel="noreferrer">Open Trackr</a>
+    </header>
+
+    <main id="loading"><p class="muted">Loading…</p></main>
+
+    <main id="connect" hidden>
+      <h1>Connect to your Trackr account</h1>
+      <p class="muted">
+        Then the jobs you apply for on LinkedIn, Indeed, Platsbanken and company career sites can be added to your board
+        with one click.
+      </p>
+      <button id="connect-button" class="primary" type="button">Connect to Trackr</button>
+      <p id="connect-error" class="error" role="alert"></p>
+    </main>
+
+    <main id="form-view" hidden>
+      <form id="job-form" novalidate>
+        <h1>Add a job</h1>
+        <p id="prefill-note" class="muted small" hidden>Filled in from this page. Check the details.</p>
+        <label>Company <input name="company" maxlength="100" required /></label>
+        <label>Role <input name="position" maxlength="100" required placeholder="e.g. Backend Intern, or Open application" /></label>
+        <div class="two">
+          <label>Location <input name="location" maxlength="100" /></label>
+          <label>Applied <input name="appliedDate" type="date" /></label>
+        </div>
+        <label>Link to the ad <input name="source" maxlength="500" placeholder="https://…" /></label>
+        <details id="contact">
+          <summary>Contact person (cold email, recruiter…)</summary>
+          <div class="two">
+            <label>Name <input name="contactName" maxlength="100" /></label>
+            <label>Their role <input name="contactRole" maxlength="100" placeholder="e.g. CTO" /></label>
+          </div>
+          <label>Their email <input name="contactEmail" type="email" maxlength="100" /></label>
+          <label
+            >How you got in touch
+            <select name="contactType">
+              <option value="">—</option>
+              <option value="EMAIL">Email</option>
+              <option value="LINKEDIN">LinkedIn</option>
+              <option value="PHONE">Phone</option>
+              <option value="IN_PERSON">In person</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </label>
+          <label>Notes <textarea name="notes" rows="2" maxlength="1500"></textarea></label>
+        </details>
+        <div class="two">
+          <label>Board <select name="kanbanId"></select></label>
+          <label>Column <select name="columnId"></select></label>
+        </div>
+        <p id="form-message" role="status"></p>
+        <div class="row">
+          <button id="add-button" class="primary" type="submit">Add to Trackr</button>
+          <button id="add-anyway" class="secondary" type="button" hidden>Add anyway</button>
+        </div>
+      </form>
+
+      <details id="settings">
+        <summary>Settings</summary>
+        <label class="check">
+          <input id="company-sites" type="checkbox" />
+          <span
+            >Detect applications on all company websites<br /><span class="muted small"
+              >Needs access to the sites you visit. It only looks at a site when you got there from a job ad.</span
+            ></span
+          >
+        </label>
+        <p class="muted small" id="account"></p>
+        <button id="disconnect" class="link" type="button">Disconnect this browser</button>
+      </details>
+    </main>
+    <script src="popup.js" type="module"></script>
+  </body>
+</html>

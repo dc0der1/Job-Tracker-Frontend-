@@ -143,7 +143,37 @@ export default function PrivacyPage() {
         </LegalList>
       </LegalSection>
 
-      <LegalSection id="how-long" title="6. How long we keep it">
+      <LegalSection id="extension" title="6. The browser extension">
+        <p>
+          The Trackr extension for Chrome, Edge and Brave is optional. When you use it:
+        </p>
+        <LegalList>
+          <li>
+            It reads the job page you&apos;re on (on LinkedIn, Indeed, Platsbanken and job application systems such as
+            Teamtailor or Workday) to fill in the company, role, place, deadline and link, and it looks for the
+            &ldquo;application sent&rdquo; message on those pages. If you turn on &ldquo;Detect applications on all
+            company websites&rdquo;, it can do the same on a company&apos;s own site, but only in a tab you opened from
+            a job ad.
+          </li>
+          <li>
+            Nothing is sent to us until you click <em>Add</em>. Then the job&apos;s details go to your Trackr account,
+            like a job you add on the website. For Platsbanken ads, the extension fetches the ad&apos;s details from
+            Arbetsf&ouml;rmedlingen&apos;s open JobSearch service, using only the ad&apos;s number.
+          </li>
+          <li>
+            It doesn&apos;t read your email, your passwords or what you type into application forms, and it
+            doesn&apos;t keep a history of the sites you visit. The job a tab is about is remembered in your browser for
+            a few hours, so it can be added when you finish applying.
+          </li>
+          <li>
+            Connecting the extension stores a key in your browser that lets it add jobs to your account (and nothing
+            else). You can disconnect it in the extension, or in every browser at once on the Extension page in
+            Trackr. Changing your password or deleting your account disconnects it too.
+          </li>
+        </LegalList>
+      </LegalSection>
+
+      <LegalSection id="how-long" title="7. How long we keep it">
         <LegalList>
           <li>
             <strong>Your account and everything in it:</strong> until you delete your account. Deleting it removes your
@@ -162,7 +192,7 @@ export default function PrivacyPage() {
         </LegalList>
       </LegalSection>
 
-      <LegalSection id="rights" title="7. Your rights">
+      <LegalSection id="rights" title="8. Your rights">
         <p>Under the GDPR you can:</p>
         <LegalList>
           <li>
@@ -190,7 +220,7 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection id="security" title="8. Security">
+      <LegalSection id="security" title="9. Security">
         <p>
           All traffic to Trackr is encrypted (HTTPS). Passwords are hashed, links in emails work only once (password reset links also expire after 30 minutes),
           your files can only be opened by you through short-lived links, and changing your password logs you out on
@@ -198,11 +228,11 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection id="children" title="9. Children">
+      <LegalSection id="children" title="10. Children">
         <p>Trackr is meant for people aged 16 and over, and isn&apos;t aimed at children.</p>
       </LegalSection>
 
-      <LegalSection id="changes" title="10. Changes">
+      <LegalSection id="changes" title="11. Changes">
         <p>
           If we change this policy, we update the date at the top. If a change matters for how your data is used, we
           email you before it takes effect.
