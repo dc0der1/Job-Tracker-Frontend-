@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
+import { EXTENSION_RELEASED } from "@/lib/extension";
 
 const LINKS = [
   { href: "/dashboard", label: "Boards" },
   { href: "/dashboard/documents", label: "Documents" },
   { href: "/dashboard/report", label: "Report" },
   { href: "/dashboard/insights", label: "Insights" },
-  { href: "/dashboard/extension", label: "Extension" },
+  { href: "/dashboard/extension", label: "Extension", soon: !EXTENSION_RELEASED },
   { href: "/dashboard/plan", label: "Plan" },
 ] as const;
 
@@ -20,7 +21,7 @@ function NavLinks({ active }: { active: Section | null }) {
     // On narrow phones the tabs scroll sideways instead of widening the page.
     <nav aria-label="Main" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
       <ul className="flex gap-0.5 sm:gap-1">
-        {LINKS.map(({ href, label }) => (
+        {LINKS.map(({ href, label, ...link }) => (
           <li key={href}>
             <Link
               href={href}
@@ -30,6 +31,11 @@ function NavLinks({ active }: { active: Section | null }) {
               }`}
             >
               {label}
+              {"soon" in link && link.soon && (
+                <span className="ml-1.5 rounded-full bg-accent-soft px-1.5 py-0.5 align-middle text-[10px] font-bold text-ink">
+                  Soon
+                </span>
+              )}
             </Link>
           </li>
         ))}

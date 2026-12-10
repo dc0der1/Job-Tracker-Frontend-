@@ -19,3 +19,9 @@ export type WebMessage =
 
 /** The extension's Chrome Web Store page; null until it's published. */
 export const CHROME_STORE_URL: string | null = null;
+
+/**
+ * Until the extension is in the store, it's shown as "Coming soon". People who
+ * already have it installed by hand (testers) still get the Connect button.
+ */
+export const EXTENSION_RELEASED = CHROME_STORE_URL !== null;

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { extensionConnections } from "@/actions/extension";
-import { ConnectExtension, DisconnectAll } from "@/components/extension/ConnectExtension";
+import { ConnectSection, DisconnectAll } from "@/components/extension/ConnectExtension";
 import { LoadError } from "@/components/ui/LoadError";
-import { CHROME_STORE_URL } from "@/lib/extension";
+import { CHROME_STORE_URL, EXTENSION_RELEASED } from "@/lib/extension";
 
 export const metadata: Metadata = { title: "Browser extension" };
 
@@ -14,7 +14,12 @@ export default function ExtensionPage() {
   return (
     <div className="flex flex-1 flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-[26px] font-bold tracking-[-0.4px] text-ink">Browser extension</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-[26px] font-bold tracking-[-0.4px] text-ink">Browser extension</h1>
+          {!EXTENSION_RELEASED && (
+            <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-ink">Coming soon</span>
+          )}
+        </div>
         <p className="text-sm text-muted">Apply for a job, click Add, and it’s on your board. No copying details over.</p>
       </div>
 
@@ -42,7 +47,7 @@ export default function ExtensionPage() {
 
       <section aria-labelledby="install" className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-6">
         <h2 id="install" className="text-lg font-bold text-ink">
-          1. Install
+          {EXTENSION_RELEASED ? "1. Install" : "Coming soon"}
         </h2>
         {CHROME_STORE_URL ? (
           <p className="text-sm text-ink">
@@ -54,20 +59,17 @@ export default function ExtensionPage() {
           </p>
         ) : (
           <p className="text-sm text-muted">
-            The extension is coming to the Chrome Web Store soon. It will work in Chrome, Edge and Brave.
+            We’re getting the extension ready for the Chrome Web Store. It will be free, and work in Chrome, Edge and
+            Brave. You’ll find the install link right here when it’s out.
           </p>
         )}
       </section>
 
-      <section aria-labelledby="connect" className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-6">
-        <h2 id="connect" className="text-lg font-bold text-ink">
-          2. Connect it to your account
-        </h2>
-        <ConnectExtension />
+      <ConnectSection released={EXTENSION_RELEASED}>
         <Suspense fallback={null}>
           <Connections />
         </Suspense>
-      </section>
+      </ConnectSection>
     </div>
   );
 }

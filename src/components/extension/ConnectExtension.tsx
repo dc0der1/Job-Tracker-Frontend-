@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { connectExtension, disconnectAllExtensions } from "@/actions/extension";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -14,8 +14,12 @@ const isFromExtension = (event: MessageEvent): event is MessageEvent<ExtensionMe
 
 const post = (message: WebMessage) => window.postMessage(message, window.location.origin);
 
-/** Finds the extension in this browser and connects it to the account. */
-export function ConnectExtension() {
+/**
+ * Step 2 on the Extension page: finds the extension in this browser and
+ * connects it to the account. Before the extension is released, the step only
+ * shows in browsers that have it (installed by hand, for testing).
+ */
+export function ConnectSection({ released, children }: { released: boolean; children?: ReactNode }) {
   const router = useRouter();
   const [detected, setDetected] = useState<Detected>({ state: "looking" });
   const [pending, setPending] = useState(false);
@@ -74,6 +78,30 @@ export function ConnectExtension() {
     }
   }
 
+  if (!released && detected.state !== "found") return null;
+
+  return (
+    <section aria-labelledby="connect" className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-6">
+      <h2 id="connect" className="text-lg font-bold text-ink">
+        2. Connect it to your account
+      </h2>
+      <ConnectStatus detected={detected} pending={pending} error={error} onConnect={connect} />
+      {children}
+    </section>
+  );
+}
+
+function ConnectStatus({
+  detected,
+  pending,
+  error,
+  onConnect,
+}: {
+  detected: Detected;
+  pending: boolean;
+  error: string | null;
+  onConnect: () => void;
+}) {
   if (detected.state === "looking") {
     return <p className="text-sm text-muted">Looking for the extension in this browser…</p>;
   }
@@ -96,7 +124,7 @@ export function ConnectExtension() {
         <p className="text-sm text-ink">The extension is installed. Connect it to your account to start adding jobs.</p>
       )}
       <div>
-        <Button size="sm" onClick={connect} disabled={pending} variant={detected.connected ? "secondary" : undefined}>
+        <Button size="sm" onClick={onConnect} disabled={pending} variant={detected.connected ? "secondary" : undefined}>
           {pending ? "Connecting…" : detected.connected ? "Connect again" : "Connect this browser"}
         </Button>
       </div>
